@@ -9,6 +9,13 @@ export const th = {
   nav: {
     dashboard: "แดชบอร์ด",
     projects: "โปรเจกต์",
+    allProjects: "โปรเจกต์ทั้งหมด",
+    myProjects: "โปรเจกต์ของฉัน",
+    overview: "ภาพรวม",
+    board: "บอร์ด",
+    backlog: "Backlog",
+    settings: "ตั้งค่า",
+    createIssue: "สร้างงาน",
     logout: "ออกจากระบบ",
   },
   notifications: {

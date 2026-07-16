@@ -8,6 +8,13 @@ export const en = {
   nav: {
     dashboard: "Dashboard",
     projects: "Projects",
+    allProjects: "All projects",
+    myProjects: "My projects",
+    overview: "Overview",
+    board: "Board",
+    backlog: "Backlog",
+    settings: "Settings",
+    createIssue: "Create issue",
     logout: "Sign out",
   },
   notifications: {
