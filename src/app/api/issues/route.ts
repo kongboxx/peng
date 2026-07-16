@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { withErrorHandling, jsonOk } from "@/server/errors/http";
 import { errors } from "@/server/errors/AppError";
 import { requireUser } from "@/server/auth/session";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
 import {
   createIssue,
   listIssuesForProject,
@@ -20,6 +21,11 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
 
 export const POST = withErrorHandling(async (req: NextRequest) => {
   const { userId } = await requireUser();
+  enforceRateLimit(
+    `create:${userId}`,
+    RATE_LIMITS.create.limit,
+    RATE_LIMITS.create.windowMs,
+  );
   const body = (await req.json()) ?? {};
   const { projectKey, ...input } = body;
   if (!projectKey) {

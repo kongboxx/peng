@@ -2,6 +2,11 @@ import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 
 import authConfig from "@/server/auth/auth.config";
+import {
+  checkRateLimit,
+  clientIp,
+  RATE_LIMITS,
+} from "@/server/security/rate-limit";
 
 /**
  * Route guard (เดิม middleware.ts). Next 16: proxy รันบน nodejs runtime.
@@ -16,6 +21,27 @@ export default auth((req) => {
   const { nextUrl } = req;
   const path = nextUrl.pathname;
   const isLoggedIn = Boolean(req.auth);
+
+  // rate limit ความพยายามล็อกอิน (กัน brute-force, T6.2) — ต่อ IP
+  if (req.method === "POST" && path === "/api/auth/callback/credentials") {
+    const ip = clientIp(req.headers);
+    const rl = checkRateLimit(
+      `login:${ip}`,
+      RATE_LIMITS.login.limit,
+      RATE_LIMITS.login.windowMs,
+    );
+    if (!rl.ok) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "RATE_LIMITED",
+            message: "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณาลองใหม่ภายหลัง",
+          },
+        },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+      );
+    }
+  }
 
   // Auth.js endpoints ต้องผ่านเสมอ (เผื่อ matcher ไม่กันไว้)
   if (path.startsWith("/api/auth")) return NextResponse.next();
@@ -48,6 +74,10 @@ export default auth((req) => {
 });
 
 export const config = {
-  // รันทุก path ยกเว้น: Auth.js endpoints, ไฟล์ static/image, และไฟล์ที่มีนามสกุล
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: [
+    // รันทุก path ยกเว้น: Auth.js endpoints, ไฟล์ static/image, และไฟล์ที่มีนามสกุล
+    "/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    // ยกเว้นข้างบนกัน /api/auth ทั้งหมด — เปิดเฉพาะ credentials callback ไว้ทำ rate limit
+    "/api/auth/callback/credentials",
+  ],
 };
