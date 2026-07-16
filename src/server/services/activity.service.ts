@@ -3,6 +3,7 @@ import { Types, type ClientSession } from "mongoose";
 import {
   StatusHistory,
   ActivityLog,
+  User,
   type IActivityLog,
   type ActivityAction,
 } from "@/server/models";
@@ -93,4 +94,41 @@ export async function listActivityForIssue(
     .sort({ createdAt: -1 })
     .limit(limit)
     .lean<IActivityLog[]>();
+}
+
+export interface ActivityView {
+  _id: string;
+  actorName: string;
+  action: ActivityAction;
+  field: string | null;
+  from: string | null;
+  to: string | null;
+  createdAt: string;
+}
+
+/** activity ของ issue พร้อม denormalize ชื่อผู้กระทำ (สำหรับ activity tab, T5.5) */
+export async function listActivityViewForIssue(
+  issueId: Id,
+  limit = 100,
+): Promise<ActivityView[]> {
+  const logs = await listActivityForIssue(issueId, limit);
+  const actorIds = [...new Set(logs.map((l) => l.actorId.toString()))];
+  const users =
+    actorIds.length > 0
+      ? await User.find({ _id: { $in: actorIds } })
+          .select("email name")
+          .lean()
+      : [];
+  const names = new Map(
+    users.map((u) => [u._id.toString(), u.name ?? u.email ?? "ผู้ใช้"]),
+  );
+  return logs.map((l) => ({
+    _id: l._id.toString(),
+    actorName: names.get(l.actorId.toString()) ?? "ผู้ใช้",
+    action: l.action,
+    field: l.field ?? null,
+    from: l.from ?? null,
+    to: l.to ?? null,
+    createdAt: l.createdAt.toISOString(),
+  }));
 }

@@ -27,3 +27,4 @@ export {
   type ISprint,
   type SprintState,
 } from "./sprint.model";
+export { Comment, type IComment } from "./comment.model";

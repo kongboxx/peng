@@ -4,10 +4,14 @@ import { requireUser } from "@/server/auth/session";
 import {
   getProjectForUser,
   getMemberOptions,
+  getMemberDirectory,
 } from "@/server/services/project.service";
 import { getIssueForUser } from "@/server/services/issue.service";
+import { listCommentsForIssue } from "@/server/services/comment.service";
+import { listActivityViewForIssue } from "@/server/services/activity.service";
 import { can } from "@/server/auth/rbac";
 import { EditIssueForm } from "@/components/issue/EditIssueForm";
+import { IssueDiscussion } from "@/components/issue/IssueDiscussion";
 
 interface Props {
   params: Promise<{ projectKey: string; issueKey: string }>;
@@ -19,6 +23,11 @@ export default async function IssueDetailPage({ params }: Props) {
   const { issue, role } = await getIssueForUser(issueKey, userId);
   const { project } = await getProjectForUser(projectKey, userId);
   const members = await getMemberOptions(project);
+  const [directory, comments, activity] = await Promise.all([
+    getMemberDirectory(project),
+    listCommentsForIssue(issue.key, userId),
+    listActivityViewForIssue(issue._id, 100),
+  ]);
 
   const type = project.issueTypes.find(
     (t) => t._id.toString() === issue.typeId.toString(),
@@ -63,6 +72,15 @@ export default async function IssueDetailPage({ params }: Props) {
         labels={issue.labels}
         members={members}
         canEdit={canEdit}
+      />
+
+      <IssueDiscussion
+        issueKey={issue.key}
+        currentUserId={userId}
+        canComment={can(role, "comment:write")}
+        members={directory}
+        initialComments={comments}
+        activity={activity}
       />
     </div>
   );
