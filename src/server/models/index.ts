@@ -21,3 +21,9 @@ export {
   type ActivityAction,
 } from "./activity-log.model";
 export { Board, type IBoard, type IBoardColumn } from "./board.model";
+export {
+  Sprint,
+  SPRINT_STATES,
+  type ISprint,
+  type SprintState,
+} from "./sprint.model";

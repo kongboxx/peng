@@ -21,6 +21,7 @@ import {
 import { getProjectForUser } from "./project.service";
 import { checkHierarchy } from "./hierarchy";
 import { recordActivity } from "./activity.service";
+import { rankForAppend } from "./rank.service";
 
 /** ออก issue key แบบ atomic (BR-001) — กันชนแม้ concurrent create */
 export async function nextIssueKey(projectKey: string): Promise<string> {
@@ -131,6 +132,13 @@ export async function createIssue(
   const status = initialStatus(project);
   const key = await nextIssueKey(project.key);
 
+  // rank ต่อท้าย backlog (FR-022) — หา rank มากสุดใน project แล้ว append
+  const last = await Issue.findOne({ projectId: project._id, deletedAt: null })
+    .sort({ rank: -1 })
+    .select("rank")
+    .lean<{ rank?: string }>();
+  const rank = rankForAppend(last?.rank ?? null);
+
   const issue = await Issue.create({
     projectId: project._id,
     key,
@@ -145,6 +153,7 @@ export async function createIssue(
     parentId: data.parentId ? new Types.ObjectId(data.parentId) : null,
     storyPoints: data.storyPoints ?? null,
     labels: data.labels ?? [],
+    rank,
     version: 0,
   });
 
