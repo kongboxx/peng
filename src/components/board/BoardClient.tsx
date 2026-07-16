@@ -72,6 +72,8 @@ function Card({
   return (
     <div
       ref={setNodeRef}
+      data-testid="board-card"
+      data-key={card.key}
       className={`flex flex-col gap-2 rounded-md border border-foreground/10 bg-background p-3 shadow-sm ${
         draggable ? "cursor-grab active:cursor-grabbing" : ""
       } ${isDragging ? "opacity-40" : ""}`}
@@ -136,6 +138,8 @@ function Column({
       </div>
       <div
         ref={setNodeRef}
+        data-testid="board-column"
+        data-name={column.name}
         className={`flex min-h-32 flex-col gap-2 rounded-lg border p-2 transition-colors ${
           isOver
             ? "border-foreground/40 bg-foreground/5"
