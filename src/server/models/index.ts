@@ -28,3 +28,9 @@ export {
   type SprintState,
 } from "./sprint.model";
 export { Comment, type IComment } from "./comment.model";
+export {
+  Notification,
+  NOTIFICATION_TYPES,
+  type INotification,
+  type NotificationType,
+} from "./notification.model";

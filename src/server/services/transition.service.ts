@@ -5,6 +5,7 @@ import { Issue, Project, type IIssue, type IProject } from "@/server/models";
 import { errors } from "@/server/errors/AppError";
 import { getProjectRole, requirePermission } from "@/server/auth/rbac";
 import { recordStatusChange } from "./activity.service";
+import { notifyForTransition } from "./notification.service";
 
 /** โหลด project ของ issue + role ของ user */
 async function resolveProjectRole(issue: IIssue, userId: string) {
@@ -120,6 +121,19 @@ export async function transitionIssue(
   } finally {
     await session.endSession();
   }
+
+  // แจ้งเตือน watcher ว่าสถานะเปลี่ยน (นอก transaction — best-effort, FR-015)
+  await notifyForTransition({
+    target: {
+      issueId: issue._id,
+      projectId: project._id,
+      issueKey: issue.key,
+      projectKey: project.key,
+      actorId: new Types.ObjectId(userId),
+    },
+    watchers: issue.watchers ?? [],
+    toName: toStatus.name,
+  });
 
   const updated = await Issue.findById(issue._id).lean<IIssue>();
   return updated!;

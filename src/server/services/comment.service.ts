@@ -22,6 +22,7 @@ import {
   updateCommentSchema,
 } from "@/server/validation/comment.schema";
 import { recordActivity } from "./activity.service";
+import { notifyForComment } from "./notification.service";
 
 export interface CommentView {
   _id: string;
@@ -164,6 +165,19 @@ export async function createComment(
     projectId: project._id,
     actorId: authorOid,
     action: "commented",
+  });
+
+  // แจ้งเตือน watcher เดิม (issue.watchers = ก่อน addToSet) + ผู้ถูก mention (FR-015)
+  await notifyForComment({
+    target: {
+      issueId: issue._id,
+      projectId: project._id,
+      issueKey: issue.key,
+      projectKey: project.key,
+      actorId: authorOid,
+    },
+    mentions,
+    watchers: issue.watchers ?? [],
   });
 
   const names = await loadNames([userId, ...mentions.map((m) => m.toString())]);

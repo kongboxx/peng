@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/server/auth/auth";
 import { logoutAction } from "@/app/(auth)/actions";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export default async function AppLayout({
   children,
@@ -17,6 +18,7 @@ export default async function AppLayout({
       <header className="flex items-center justify-between border-b border-foreground/10 px-6 py-3">
         <span className="font-semibold">แพลนเอง</span>
         <div className="flex items-center gap-3 text-sm">
+          <NotificationBell />
           <span className="text-foreground/60">{session.user.email}</span>
           <form action={logoutAction}>
             <button
