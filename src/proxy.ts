@@ -1,0 +1,53 @@
+import NextAuth from "next-auth";
+import { NextResponse } from "next/server";
+
+import authConfig from "@/server/auth/auth.config";
+
+/**
+ * Route guard (เดิม middleware.ts). Next 16: proxy รันบน nodejs runtime.
+ * ใช้ auth.config (adapter-free) อ่าน JWT จาก cookie เพื่อกันคนไม่ล็อกอิน —
+ * การเช็คสิทธิ์ละเอียด (per-project role) ทำที่ service layer ไม่ใช่ที่นี่.
+ */
+const { auth } = NextAuth(authConfig);
+
+const PUBLIC_PATHS = new Set(["/", "/login", "/register"]);
+
+export default auth((req) => {
+  const { nextUrl } = req;
+  const path = nextUrl.pathname;
+  const isLoggedIn = Boolean(req.auth);
+
+  // Auth.js endpoints ต้องผ่านเสมอ (เผื่อ matcher ไม่กันไว้)
+  if (path.startsWith("/api/auth")) return NextResponse.next();
+
+  const isApi = path.startsWith("/api");
+
+  if (isLoggedIn) {
+    // ล็อกอินแล้วยังเปิดหน้า login/register → เด้งเข้าแอป
+    if (path === "/login" || path === "/register") {
+      return NextResponse.redirect(new URL("/dashboard", nextUrl));
+    }
+    return NextResponse.next();
+  }
+
+  // ยังไม่ล็อกอิน
+  if (isApi) {
+    return NextResponse.json(
+      { error: { code: "UNAUTHENTICATED", message: "กรุณาเข้าสู่ระบบ" } },
+      { status: 401 },
+    );
+  }
+
+  if (!PUBLIC_PATHS.has(path)) {
+    const loginUrl = new URL("/login", nextUrl);
+    loginUrl.searchParams.set("callbackUrl", path);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+});
+
+export const config = {
+  // รันทุก path ยกเว้น: Auth.js endpoints, ไฟล์ static/image, และไฟล์ที่มีนามสกุล
+  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+};
