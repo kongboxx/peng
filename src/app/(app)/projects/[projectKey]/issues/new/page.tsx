@@ -1,0 +1,55 @@
+import Link from "next/link";
+
+import { requireUser } from "@/server/auth/session";
+import {
+  getProjectForUser,
+  getMemberOptions,
+} from "@/server/services/project.service";
+import { listIssuesForProject } from "@/server/services/issue.service";
+import { NewIssueForm } from "@/components/issue/NewIssueForm";
+
+interface Props {
+  params: Promise<{ projectKey: string }>;
+}
+
+export default async function NewIssuePage({ params }: Props) {
+  const { projectKey } = await params;
+  const { userId } = await requireUser();
+  const { project } = await getProjectForUser(projectKey, userId);
+  const issues = await listIssuesForProject(projectKey, userId);
+  const members = await getMemberOptions(project);
+
+  const levelByType = new Map(
+    project.issueTypes.map((t) => [t._id.toString(), t.level]),
+  );
+  // parent เลือกได้เฉพาะงานที่ไม่ใช่ Subtask (level >= 2)
+  const parents = issues
+    .filter((i) => (levelByType.get(i.typeId.toString()) ?? 0) >= 2)
+    .map((i) => ({ id: i._id.toString(), label: `${i.key} · ${i.summary}` }));
+
+  const issueTypes = project.issueTypes.map((t) => ({
+    id: t._id.toString(),
+    name: t.name,
+    icon: t.icon,
+  }));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Link
+          href={`/projects/${project.key}`}
+          className="text-sm text-foreground/50 underline"
+        >
+          ← กลับไปโปรเจกต์ {project.key}
+        </Link>
+        <h1 className="text-2xl font-semibold">สร้าง Issue ใหม่</h1>
+      </div>
+      <NewIssueForm
+        projectKey={project.key}
+        issueTypes={issueTypes}
+        members={members}
+        parents={parents}
+      />
+    </div>
+  );
+}

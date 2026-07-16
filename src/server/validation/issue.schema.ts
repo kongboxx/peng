@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+import { PRIORITIES, SUMMARY_MAX } from "@/lib/constants";
+
+const objectId = z.string().regex(/^[a-f\d]{24}$/i, "รหัสอ้างอิงไม่ถูกต้อง");
+
+export const createIssueSchema = z.object({
+  typeId: objectId,
+  summary: z.string().trim().min(1, "กรุณากรอกหัวข้องาน").max(SUMMARY_MAX),
+  description: z.string().trim().max(20000).optional(),
+  parentId: objectId.nullable().optional(),
+  assigneeId: objectId.nullable().optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  storyPoints: z.coerce.number().min(0).nullable().optional(),
+  labels: z.array(z.string().trim()).optional(),
+});
+
+export const updateIssueSchema = z.object({
+  summary: z.string().trim().min(1).max(SUMMARY_MAX).optional(),
+  description: z.string().trim().max(20000).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  assigneeId: objectId.nullable().optional(),
+  parentId: objectId.nullable().optional(),
+  storyPoints: z.coerce.number().min(0).nullable().optional(),
+  labels: z.array(z.string().trim()).optional(),
+  // BR-011 optimistic lock — client ต้องส่ง version ล่าสุดที่ตัวเองเห็น
+  version: z.coerce.number().int().min(0),
+});
+
+export type CreateIssueInput = z.infer<typeof createIssueSchema>;
+export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;

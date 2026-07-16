@@ -1,0 +1,151 @@
+"use client";
+
+import { useActionState } from "react";
+
+import { createIssueAction } from "@/app/(app)/projects/[projectKey]/issues/actions";
+import { PRIORITIES, DEFAULT_PRIORITY } from "@/lib/constants";
+import type { FormState } from "@/lib/form";
+import type { IssueTypeOption, PickerOption } from "./types";
+
+const initialState: FormState = {};
+const inputClass =
+  "rounded-md border border-foreground/20 bg-transparent px-3 py-2 outline-none focus:border-foreground/50";
+
+export function NewIssueForm({
+  projectKey,
+  issueTypes,
+  members,
+  parents,
+}: {
+  projectKey: string;
+  issueTypes: IssueTypeOption[];
+  members: PickerOption[];
+  parents: PickerOption[];
+}) {
+  const action = createIssueAction.bind(null, projectKey);
+  const [state, formAction, pending] = useActionState(action, initialState);
+
+  return (
+    <form
+      action={formAction}
+      className="flex max-w-lg flex-col gap-4"
+      noValidate
+    >
+      {state.error && (
+        <p
+          role="alert"
+          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          {state.error}
+        </p>
+      )}
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>ประเภทงาน</span>
+        <select name="typeId" required className={inputClass} defaultValue="">
+          <option value="" disabled>
+            — เลือกประเภท —
+          </option>
+          {issueTypes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.icon} {t.name}
+            </option>
+          ))}
+        </select>
+        {state.fieldErrors?.typeId && (
+          <span className="text-xs text-red-600">
+            {state.fieldErrors.typeId}
+          </span>
+        )}
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>หัวข้องาน</span>
+        <input name="summary" required maxLength={255} className={inputClass} />
+        {state.fieldErrors?.summary && (
+          <span className="text-xs text-red-600">
+            {state.fieldErrors.summary}
+          </span>
+        )}
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>รายละเอียด (ไม่บังคับ)</span>
+        <textarea name="description" rows={4} className={inputClass} />
+      </label>
+
+      <div className="flex gap-4">
+        <label className="flex flex-1 flex-col gap-1 text-sm">
+          <span>ความสำคัญ</span>
+          <select
+            name="priority"
+            className={inputClass}
+            defaultValue={DEFAULT_PRIORITY}
+          >
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-1 flex-col gap-1 text-sm">
+          <span>Story points</span>
+          <input
+            name="storyPoints"
+            type="number"
+            min={0}
+            className={inputClass}
+          />
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>งานหลัก / parent (ไม่บังคับ)</span>
+        <select name="parentId" className={inputClass} defaultValue="">
+          <option value="">— ไม่มี —</option>
+          {parents.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {state.fieldErrors?.parentId && (
+          <span className="text-xs text-red-600">
+            {state.fieldErrors.parentId}
+          </span>
+        )}
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>ผู้รับผิดชอบ (ไม่บังคับ)</span>
+        <select name="assigneeId" className={inputClass} defaultValue="">
+          <option value="">— ไม่ระบุ —</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span>ป้ายกำกับ (คั่นด้วย , )</span>
+        <input
+          name="labels"
+          placeholder="frontend, urgent"
+          className={inputClass}
+        />
+      </label>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="self-start rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+      >
+        {pending ? "กำลังสร้าง…" : "สร้าง Issue"}
+      </button>
+    </form>
+  );
+}
