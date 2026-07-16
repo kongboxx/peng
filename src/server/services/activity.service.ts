@@ -1,0 +1,96 @@
+import { Types, type ClientSession } from "mongoose";
+
+import {
+  StatusHistory,
+  ActivityLog,
+  type IActivityLog,
+  type ActivityAction,
+} from "@/server/models";
+
+type Id = Types.ObjectId | string;
+
+function oid(id: Id): Types.ObjectId {
+  return typeof id === "string" ? new Types.ObjectId(id) : id;
+}
+
+/** บันทึก 1 event ลง activityLog (ใช้ร่วมกับ session เมื่ออยู่ใน transaction) */
+export async function recordActivity(
+  entry: {
+    issueId: Id;
+    projectId: Id;
+    actorId: Id;
+    action: ActivityAction;
+    field?: string | null;
+    from?: string | null;
+    to?: string | null;
+  },
+  session?: ClientSession,
+): Promise<void> {
+  await ActivityLog.create(
+    [
+      {
+        issueId: oid(entry.issueId),
+        projectId: oid(entry.projectId),
+        actorId: oid(entry.actorId),
+        action: entry.action,
+        field: entry.field ?? null,
+        from: entry.from ?? null,
+        to: entry.to ?? null,
+        createdAt: new Date(),
+      },
+    ],
+    session ? { session } : undefined,
+  );
+}
+
+/** บันทึกการเปลี่ยน status ลงทั้ง statusHistory + activityLog (ใน transaction) */
+export async function recordStatusChange(
+  entry: {
+    issueId: Id;
+    projectId: Id;
+    actorId: Id;
+    fromStatusId?: Id | null;
+    toStatusId: Id;
+    fromName?: string | null;
+    toName?: string | null;
+  },
+  session: ClientSession,
+): Promise<void> {
+  await StatusHistory.create(
+    [
+      {
+        issueId: oid(entry.issueId),
+        projectId: oid(entry.projectId),
+        actorId: oid(entry.actorId),
+        fromStatusId: entry.fromStatusId ? oid(entry.fromStatusId) : null,
+        toStatusId: oid(entry.toStatusId),
+        changedAt: new Date(),
+      },
+    ],
+    { session },
+  );
+
+  await recordActivity(
+    {
+      issueId: entry.issueId,
+      projectId: entry.projectId,
+      actorId: entry.actorId,
+      action: "transition",
+      field: "status",
+      from: entry.fromName ?? null,
+      to: entry.toName ?? null,
+    },
+    session,
+  );
+}
+
+/** ประวัติกิจกรรมของ issue (ล่าสุดก่อน) — ใช้ใน activity tab (US-009) */
+export async function listActivityForIssue(
+  issueId: Id,
+  limit = 100,
+): Promise<IActivityLog[]> {
+  return ActivityLog.find({ issueId: oid(issueId) })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean<IActivityLog[]>();
+}

@@ -20,6 +20,7 @@ import {
 } from "@/server/validation/issue.schema";
 import { getProjectForUser } from "./project.service";
 import { checkHierarchy } from "./hierarchy";
+import { recordActivity } from "./activity.service";
 
 /** ออก issue key แบบ atomic (BR-001) — กันชนแม้ concurrent create */
 export async function nextIssueKey(projectKey: string): Promise<string> {
@@ -147,6 +148,15 @@ export async function createIssue(
     version: 0,
   });
 
+  // activity log (FR-016) — best-effort, ไม่ทำให้สร้าง issue พังถ้า log fail
+  await recordActivity({
+    issueId: issue._id,
+    projectId: project._id,
+    actorId: userId,
+    action: "created",
+    to: issue.summary,
+  }).catch((err) => console.error("[createIssue] activity log failed", err));
+
   return issue.toObject();
 }
 
@@ -234,6 +244,26 @@ export async function updateIssue(
     throw errors.conflict(
       "ข้อมูลถูกแก้ไขโดยผู้อื่นไปแล้ว กรุณาโหลดใหม่แล้วลองอีกครั้ง",
     );
+  }
+
+  // activity log ต่อ field ที่เปลี่ยนจริง (FR-016) — best-effort
+  const asStr = (v: unknown) =>
+    v === null || v === undefined ? null : String(v);
+  for (const [field, value] of Object.entries($set)) {
+    const before = asStr(
+      (current as unknown as Record<string, unknown>)[field],
+    );
+    const after = asStr(value);
+    if (before === after) continue;
+    await recordActivity({
+      issueId: current._id,
+      projectId: project._id,
+      actorId: userId,
+      action: "updated",
+      field,
+      from: before,
+      to: after,
+    }).catch((err) => console.error("[updateIssue] activity log failed", err));
   }
 
   const updated = await Issue.findById(current._id).lean<IIssue>();

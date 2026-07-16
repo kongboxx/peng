@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 
 import { ISSUE_LEVEL } from "@/lib/constants";
-import type { IWorkflow, IIssueType } from "@/server/models";
+import type { IWorkflow, IIssueType, IBoardColumn } from "@/server/models";
 
 /**
  * ค่า default ของโปรเจกต์ใหม่ (spec D3) — สร้าง ObjectId ใหม่ทุกครั้งที่เรียก
@@ -84,4 +84,18 @@ export function buildDefaultProjectConfig() {
     workflow: buildDefaultWorkflow(),
     issueTypes: buildDefaultIssueTypes(),
   };
+}
+
+/**
+ * board default = 1 คอลัมน์ต่อ 1 status (เรียงตาม order ของ workflow) — FR-006.
+ */
+export function buildDefaultBoardColumns(workflow: IWorkflow): IBoardColumn[] {
+  return [...workflow.statuses]
+    .sort((a, b) => a.order - b.order)
+    .map((s, i) => ({
+      _id: new Types.ObjectId(),
+      name: s.name,
+      statusIds: [s._id],
+      order: i + 1,
+    }));
 }

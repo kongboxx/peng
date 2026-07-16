@@ -13,3 +13,11 @@ export {
   type IComponent,
   type IVersion,
 } from "./project.model";
+export { StatusHistory, type IStatusHistory } from "./status-history.model";
+export {
+  ActivityLog,
+  ACTIVITY_ACTIONS,
+  type IActivityLog,
+  type ActivityAction,
+} from "./activity-log.model";
+export { Board, type IBoard, type IBoardColumn } from "./board.model";
