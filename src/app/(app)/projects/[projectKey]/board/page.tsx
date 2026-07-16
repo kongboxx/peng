@@ -28,6 +28,7 @@ export default async function BoardPage({ params }: Props) {
   for (const m of members) memberLabels[m.id] = m.label;
 
   const canTransition = can(role, "issue:transition");
+  const canCreateIssue = can(role, "issue:write");
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,12 +53,14 @@ export default async function BoardPage({ params }: Props) {
           >
             ← ภาพรวม
           </Link>
-          <Link
-            href={`/projects/${project.key}/issues/new`}
-            className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
-          >
-            + สร้าง Issue
-          </Link>
+          {canCreateIssue && (
+            <Link
+              href={`/projects/${project.key}/issues/new`}
+              className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
+            >
+              + สร้าง Issue
+            </Link>
+          )}
         </div>
       </div>
 

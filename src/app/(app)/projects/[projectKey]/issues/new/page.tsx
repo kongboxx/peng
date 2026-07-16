@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { requireUser } from "@/server/auth/session";
 import {
@@ -6,6 +7,7 @@ import {
   getMemberOptions,
 } from "@/server/services/project.service";
 import { listIssuesForProject } from "@/server/services/issue.service";
+import { can } from "@/server/auth/rbac";
 import { NewIssueForm } from "@/components/issue/NewIssueForm";
 
 interface Props {
@@ -15,7 +17,9 @@ interface Props {
 export default async function NewIssuePage({ params }: Props) {
   const { projectKey } = await params;
   const { userId } = await requireUser();
-  const { project } = await getProjectForUser(projectKey, userId);
+  const { project, role } = await getProjectForUser(projectKey, userId);
+  // ไม่มีสิทธิ์สร้าง issue → เด้งกลับหน้าโปรเจกต์ (backend กันอีกชั้นที่ createIssue)
+  if (!can(role, "issue:write")) redirect(`/projects/${project.key}`);
   const issues = await listIssuesForProject(projectKey, userId);
   const members = await getMemberOptions(project);
 

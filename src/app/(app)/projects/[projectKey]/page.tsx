@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/server/auth/session";
 import { getProjectForUser } from "@/server/services/project.service";
 import { listIssuesForProject } from "@/server/services/issue.service";
+import { can, roleAtLeast } from "@/server/auth/rbac";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -19,6 +20,8 @@ export default async function ProjectOverviewPage({ params }: Props) {
   const typeIcon = new Map(
     project.issueTypes.map((t) => [t._id.toString(), t.icon]),
   );
+  const canCreateIssue = can(role, "issue:write");
+  const canSettings = roleAtLeast(role, "Manager");
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,18 +51,22 @@ export default async function ProjectOverviewPage({ params }: Props) {
           >
             Backlog
           </Link>
-          <Link
-            href={`/projects/${project.key}/issues/new`}
-            className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
-          >
-            + สร้าง Issue
-          </Link>
-          <Link
-            href={`/projects/${project.key}/settings`}
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5"
-          >
-            ตั้งค่า
-          </Link>
+          {canCreateIssue && (
+            <Link
+              href={`/projects/${project.key}/issues/new`}
+              className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
+            >
+              + สร้าง Issue
+            </Link>
+          )}
+          {canSettings && (
+            <Link
+              href={`/projects/${project.key}/settings`}
+              className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5"
+            >
+              ตั้งค่า
+            </Link>
+          )}
         </div>
       </div>
 
