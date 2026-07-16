@@ -6,6 +6,10 @@ import { errors } from "@/server/errors/AppError";
 import { getProjectRole, requirePermission } from "@/server/auth/rbac";
 import { recordStatusChange } from "./activity.service";
 import { notifyForTransition } from "./notification.service";
+import {
+  isTransitionAllowed,
+  resolveTransitionEffect,
+} from "./transition.rules";
 
 /** โหลด project ของ issue + role ของ user */
 async function resolveProjectRole(issue: IIssue, userId: string) {
@@ -63,11 +67,13 @@ export async function transitionIssue(
   const fromStatus = findStatus(project, fromStatusId);
 
   // BR-003: ต้องมี transition ที่อนุญาตจาก status ปัจจุบัน → ปลายทาง
-  const allowed = project.workflow.transitions.some(
-    (t) =>
-      t.fromStatusId !== null &&
-      t.fromStatusId.toString() === fromStatusId &&
-      t.toStatusId.toString() === toStatusId,
+  const allowed = isTransitionAllowed(
+    project.workflow.transitions.map((t) => ({
+      fromStatusId: t.fromStatusId ? t.fromStatusId.toString() : null,
+      toStatusId: t.toStatusId.toString(),
+    })),
+    fromStatusId,
+    toStatusId,
   );
   if (!allowed) {
     throw errors.forbidden(
@@ -76,12 +82,12 @@ export async function transitionIssue(
   }
 
   // BR-006: resolution ตอนเข้า/ออก Done
-  const enteringDone = toStatus.category === "DONE";
+  const effect = resolveTransitionEffect(toStatus.category, opts.resolution);
   const set: Record<string, unknown> = {
     statusId: toStatus._id,
     statusCategory: toStatus.category,
-    resolution: enteringDone ? (opts.resolution ?? "Done") : null,
-    resolvedAt: enteringDone ? new Date() : null,
+    resolution: effect.resolution,
+    resolvedAt: effect.resolvedAt,
   };
 
   const filter: Record<string, unknown> = {

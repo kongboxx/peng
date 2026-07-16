@@ -1,10 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   checkRateLimit,
   enforceRateLimit,
   clientIp,
 } from "@/server/security/rate-limit";
 import { isAppError } from "@/server/errors/AppError";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("rate limiter (fixed window)", () => {
   it("อนุญาตจนถึง limit แล้วบล็อกคำขอถัดไป", () => {
@@ -24,18 +28,13 @@ describe("rate limiter (fixed window)", () => {
     expect(checkRateLimit(key, 2, 60_000).remaining).toBe(0);
   });
 
-  it("รีเซ็ตเมื่อ window หมดอายุ", () => {
+  it("รีเซ็ตเมื่อ window หมดอายุ (fake timers = deterministic)", () => {
+    vi.useFakeTimers();
     const key = `t-${Math.random()}`;
-    expect(checkRateLimit(key, 1, 1).ok).toBe(true);
-    // window = 1ms → บล็อกทันที
-    expect(checkRateLimit(key, 1, 1).ok).toBe(false);
-    // รอ window ผ่าน แล้วต้องอนุญาตใหม่
-    return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        expect(checkRateLimit(key, 1, 1).ok).toBe(true);
-        resolve();
-      }, 5);
-    });
+    expect(checkRateLimit(key, 1, 1000).ok).toBe(true);
+    expect(checkRateLimit(key, 1, 1000).ok).toBe(false); // ยังในหน้าต่างเดิม
+    vi.advanceTimersByTime(1001); // ข้าม window
+    expect(checkRateLimit(key, 1, 1000).ok).toBe(true);
   });
 
   it("แต่ละ key แยกอิสระต่อกัน", () => {
