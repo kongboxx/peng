@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 
 import type { CommentView } from "@/server/services/comment.service";
 import type { ActivityView } from "@/server/services/activity.service";
+import { formatDateTime } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
 
 interface Member {
   id: string;
@@ -17,13 +19,6 @@ const ACTION_LABEL: Record<ActivityView["action"], string> = {
   commented: "แสดงความคิดเห็น",
   assigned: "มอบหมายงาน",
 };
-
-function timeText(iso: string): string {
-  return new Date(iso).toLocaleString("th-TH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
 
 function activityText(a: ActivityView): string {
   if (a.action === "transition" || a.action === "updated") {
@@ -42,6 +37,7 @@ export function IssueDiscussion({
   members,
   initialComments,
   activity,
+  locale = "th",
 }: {
   issueKey: string;
   currentUserId: string;
@@ -49,6 +45,7 @@ export function IssueDiscussion({
   members: Member[];
   initialComments: CommentView[];
   activity: ActivityView[];
+  locale?: Locale;
 }) {
   const [tab, setTab] = useState<"comments" | "activity">("comments");
   const [comments, setComments] = useState(initialComments);
@@ -188,7 +185,7 @@ export function IssueDiscussion({
                   <span className="font-medium text-foreground/80">
                     {c.authorName}
                   </span>
-                  <span>{timeText(c.createdAt)}</span>
+                  <span>{formatDateTime(c.createdAt, locale)}</span>
                   {c.edited && <span>(แก้ไขแล้ว)</span>}
                 </div>
                 {editingId === c._id ? (
@@ -311,7 +308,7 @@ export function IssueDiscussion({
                   {activityText(a)}
                 </span>
                 <span className="text-xs text-foreground/40">
-                  {timeText(a.createdAt)}
+                  {formatDateTime(a.createdAt, locale)}
                 </span>
               </div>
             </li>

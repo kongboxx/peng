@@ -1,0 +1,29 @@
+/**
+ * พจนานุกรมภาษาไทย — source of truth (ไทยก่อน).
+ * เฟส 2 ค่อยดึงสตริงที่เหลือทั้งแอปเข้ามาที่นี่.
+ */
+export const th = {
+  app: {
+    name: "แพลนเอง",
+  },
+  nav: {
+    dashboard: "แดชบอร์ด",
+    projects: "โปรเจกต์",
+    logout: "ออกจากระบบ",
+  },
+  notifications: {
+    title: "การแจ้งเตือน",
+    empty: "ไม่มีการแจ้งเตือน",
+    markAll: "อ่านทั้งหมด",
+    aria: "การแจ้งเตือน",
+  },
+  common: {
+    loading: "กำลังโหลด...",
+    save: "บันทึก",
+    cancel: "ยกเลิก",
+    language: "ภาษา",
+  },
+};
+
+/** shape กลาง (ค่าเป็น string ทั่วไป) เพื่อให้ locale อื่น satisfies ได้ */
+export type Dictionary = typeof th;

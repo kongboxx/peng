@@ -10,6 +10,7 @@ import { getIssueForUser } from "@/server/services/issue.service";
 import { listCommentsForIssue } from "@/server/services/comment.service";
 import { listActivityViewForIssue } from "@/server/services/activity.service";
 import { can } from "@/server/auth/rbac";
+import { resolveLocale } from "@/i18n/request";
 import { EditIssueForm } from "@/components/issue/EditIssueForm";
 import { IssueDiscussion } from "@/components/issue/IssueDiscussion";
 
@@ -23,10 +24,11 @@ export default async function IssueDetailPage({ params }: Props) {
   const { issue, role } = await getIssueForUser(issueKey, userId);
   const { project } = await getProjectForUser(projectKey, userId);
   const members = await getMemberOptions(project);
-  const [directory, comments, activity] = await Promise.all([
+  const [directory, comments, activity, locale] = await Promise.all([
     getMemberDirectory(project),
     listCommentsForIssue(issue.key, userId),
     listActivityViewForIssue(issue._id, 100),
+    resolveLocale(),
   ]);
 
   const type = project.issueTypes.find(
@@ -81,6 +83,7 @@ export default async function IssueDetailPage({ params }: Props) {
         members={directory}
         initialComments={comments}
         activity={activity}
+        locale={locale}
       />
     </div>
   );

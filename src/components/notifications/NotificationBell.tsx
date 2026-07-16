@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import { formatDateTime } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
+
 interface Notification {
   _id: string;
   type: string;
@@ -12,9 +15,22 @@ interface Notification {
   createdAt: string;
 }
 
+interface NotificationDict {
+  title: string;
+  empty: string;
+  markAll: string;
+  aria: string;
+}
+
 const POLL_MS = 30_000;
 
-export function NotificationBell() {
+export function NotificationBell({
+  locale,
+  dict,
+}: {
+  locale: Locale;
+  dict: NotificationDict;
+}) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -66,7 +82,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label="การแจ้งเตือน"
+        aria-label={dict.aria}
         className="relative rounded-md border border-foreground/20 px-3 py-1 hover:bg-foreground/5"
       >
         🔔
@@ -80,21 +96,21 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 z-10 mt-2 w-80 rounded-md border border-foreground/15 bg-background shadow-lg">
           <div className="flex items-center justify-between border-b border-foreground/10 px-3 py-2">
-            <span className="text-sm font-medium">การแจ้งเตือน</span>
+            <span className="text-sm font-medium">{dict.title}</span>
             {unread > 0 && (
               <button
                 type="button"
                 onClick={markAll}
                 className="text-xs text-foreground/60 hover:underline"
               >
-                อ่านทั้งหมด
+                {dict.markAll}
               </button>
             )}
           </div>
           <ul className="max-h-96 overflow-y-auto">
             {items.length === 0 && (
               <li className="px-3 py-6 text-center text-sm text-foreground/50">
-                ไม่มีการแจ้งเตือน
+                {dict.empty}
               </li>
             )}
             {items.map((n) => (
@@ -113,10 +129,7 @@ export function NotificationBell() {
                     <span>{n.message}</span>
                   </span>
                   <span className="mt-0.5 block text-xs text-foreground/40">
-                    {new Date(n.createdAt).toLocaleString("th-TH", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
+                    {formatDateTime(n.createdAt, locale)}
                   </span>
                 </Link>
               </li>
