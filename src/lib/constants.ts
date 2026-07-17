@@ -23,6 +23,17 @@ export type IssueLevel = (typeof ISSUE_LEVEL)[keyof typeof ISSUE_LEVEL];
 
 export const SUMMARY_MAX = 255;
 
+/** ชนิดฟิลด์กำหนดเอง (custom field) ต่อโปรเจกต์ */
+export const CUSTOM_FIELD_TYPES = [
+  "text",
+  "number",
+  "select",
+  "multiselect",
+  "checkbox",
+  "date",
+] as const;
+export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
+
 /** อีโมจิ reaction ที่อนุญาตบนคอมเมนต์ (จำกัดชุด กัน abuse) */
 export const REACTION_EMOJIS = ["👍", "❤️", "🎉", "🚀", "👀", "😄"] as const;
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
