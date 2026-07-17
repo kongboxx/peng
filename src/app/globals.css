@@ -23,12 +23,26 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-app-sans);
+  --font-mono: var(--font-app-mono);
+}
+
+/* ธีมมืด — ชุด token เดียว reuse ทั้ง auto (ตามระบบ) และ force ผ่าน data-theme */
+:root[data-theme="dark"] {
+  --background: #1d2125;
+  --foreground: #c7d1db;
+  --surface: #161a1d;
+  --surface-hover: #282e33;
+  --border: #2c333a;
+  --muted: #8c9bab;
+  --accent: #579dff;
+  --accent-hover: #85b8ff;
+  --accent-soft: #1c2b41;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  /* ตามระบบ = มืด ยกเว้นผู้ใช้ force สว่างไว้ */
+  :root:not([data-theme="light"]) {
     --background: #1d2125;
     --foreground: #c7d1db;
     --surface: #161a1d;

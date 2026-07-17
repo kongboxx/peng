@@ -2,7 +2,10 @@ import Link from "next/link";
 
 import { auth } from "@/server/auth/auth";
 import { BoardIcon, BacklogIcon, ReportIcon } from "@/components/shell/icons";
-import { LoginModal } from "@/components/auth/LoginModal";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { AuthModal } from "@/components/auth/AuthModal";
+import { LoginForm } from "@/components/auth/LoginForm";
+import { RegisterForm } from "@/components/auth/RegisterForm";
 
 export const metadata = {
   title: "แพลนเอง (Peng) — วางแผนงานสไตล์ Jira",
@@ -39,6 +42,7 @@ export default async function Home({ searchParams }: Props) {
     process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
   );
   const showLogin = !isLoggedIn && sp.auth === "login";
+  const showRegister = !isLoggedIn && sp.auth === "register";
 
   return (
     <div className="flex min-h-full flex-col">
@@ -50,21 +54,24 @@ export default async function Home({ searchParams }: Props) {
           </span>
           <span className="font-semibold">แพลนเอง</span>
         </div>
-        {isLoggedIn ? (
-          <Link
-            href="/dashboard"
-            className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none"
-          >
-            ไปที่แดชบอร์ด
-          </Link>
-        ) : (
-          <Link
-            href="/?auth=login"
-            className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none"
-          >
-            เข้าสู่ระบบ
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          {isLoggedIn ? (
+            <Link
+              href="/dashboard"
+              className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none"
+            >
+              ไปที่แดชบอร์ด
+            </Link>
+          ) : (
+            <Link
+              href="/?auth=login"
+              className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none"
+            >
+              เข้าสู่ระบบ
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* Hero */}
@@ -100,7 +107,7 @@ export default async function Home({ searchParams }: Props) {
                   เริ่มใช้งาน — เข้าสู่ระบบ
                 </Link>
                 <Link
-                  href="/register"
+                  href="/?auth=register"
                   className="rounded-md border border-border px-6 py-2.5 text-sm font-medium transition-colors hover:bg-surface-hover motion-reduce:transition-none"
                 >
                   สมัครใช้งานฟรี
@@ -131,7 +138,12 @@ export default async function Home({ searchParams }: Props) {
         แพลนเอง (Peng) · เครื่องมือวางแผนงานสำหรับทีม
       </footer>
 
-      <LoginModal open={showLogin} googleEnabled={googleEnabled} />
+      <AuthModal open={showLogin} label="เข้าสู่ระบบ">
+        <LoginForm googleEnabled={googleEnabled} />
+      </AuthModal>
+      <AuthModal open={showRegister} label="สมัครสมาชิก">
+        <RegisterForm />
+      </AuthModal>
     </div>
   );
 }

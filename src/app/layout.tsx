@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Sans_Thai, IBM_Plex_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// สายพันธุ์ IBM Plex — รองรับไทย+ละติน อ่านง่าย ดูโปรเฟสชันแนล (ไม่ใช่ฟอนต์ default)
+const sans = IBM_Plex_Sans_Thai({
+  variable: "--font-app-sans",
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const mono = IBM_Plex_Mono({
+  variable: "--font-app-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
@@ -17,17 +21,24 @@ export const metadata: Metadata = {
   description: "เครื่องมือวางแผนงานสไตล์ Jira",
 };
 
-export default function RootLayout({
+const THEME_COOKIE = "peng_theme";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // อ่านธีมที่ผู้ใช้เลือกจาก cookie → เซ็ต data-theme ตั้งแต่ SSR (กันจอกระพริบ)
+  const theme = (await cookies()).get(THEME_COOKIE)?.value;
+  const dataTheme = theme === "dark" || theme === "light" ? theme : undefined;
+
   return (
     <html
       lang="th"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme={dataTheme}
+      className={`${sans.variable} ${mono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

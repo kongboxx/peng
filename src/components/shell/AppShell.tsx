@@ -8,6 +8,7 @@ import { logoutAction } from "@/app/(auth)/actions";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/th";
 import {
@@ -207,6 +208,7 @@ export function AppShell({
           <div className="flex flex-1 justify-start">
             <GlobalSearch dict={dict.search} />
           </div>
+          <ThemeToggle />
           <LocaleSwitcher current={locale} />
           <NotificationBell locale={locale} dict={dict.notifications} />
           <span className="hidden text-sm text-muted sm:inline">

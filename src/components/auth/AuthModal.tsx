@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-import { LoginForm } from "./LoginForm";
-
 /**
- * Dialog ครอบ LoginForm — เปิด/ปิดผ่าน query (?auth=login) จาก landing.
+ * Dialog กลางจอครอบฟอร์ม auth (login/register) — เปิด/ปิดผ่าน query (?auth=...).
  * ปิดด้วย: ปุ่ม ✕, กด Esc, หรือคลิกฉากหลัง → กลับหน้าแรก (ลบ query).
  */
-export function LoginModal({
+export function AuthModal({
   open,
-  googleEnabled,
+  label,
+  children,
 }: {
   open: boolean;
-  googleEnabled: boolean;
+  label: string;
+  children: ReactNode;
 }) {
   const router = useRouter();
 
@@ -24,7 +24,6 @@ export function LoginModal({
       if (e.key === "Escape") router.replace("/");
     };
     document.addEventListener("keydown", onKey);
-    // ล็อกสกอลล์พื้นหลังตอนเปิด modal
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
@@ -38,7 +37,7 @@ export function LoginModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="เข้าสู่ระบบ"
+      aria-label={label}
       onClick={() => router.replace("/")}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
     >
@@ -65,7 +64,7 @@ export function LoginModal({
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <LoginForm googleEnabled={googleEnabled} />
+        {children}
       </div>
     </div>
   );

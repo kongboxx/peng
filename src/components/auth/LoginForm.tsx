@@ -85,7 +85,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
       <p className="text-center text-sm text-foreground/60">
         ยังไม่มีบัญชี?{" "}
-        <Link href="/register" className="underline">
+        <Link href="/?auth=register" className="underline">
           สมัครสมาชิก
         </Link>
       </p>

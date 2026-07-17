@@ -15,9 +15,14 @@ import {
  */
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_PATHS = new Set(["/", "/register"]);
-// หน้า login เดิมถูกแทนด้วย modal บนหน้าแรก (?auth=login)
+const PUBLIC_PATHS = new Set(["/"]);
+// หน้า login/register เดิมถูกแทนด้วย modal บนหน้าแรก (?auth=login|register)
 const LOGIN_URL = "/?auth=login";
+// map path เดิม (bookmark/ลิงก์เก่า) → modal ที่เทียบเท่า
+const AUTH_SHIM: Record<string, string> = {
+  "/login": "/?auth=login",
+  "/register": "/?auth=register",
+};
 
 export default auth((req) => {
   const { nextUrl } = req;
@@ -66,9 +71,9 @@ export default auth((req) => {
     );
   }
 
-  // /login เดิม (bookmark/ลิงก์เก่า) → เปิด modal บนหน้าแรกแทน
-  if (path === "/login") {
-    return NextResponse.redirect(new URL(LOGIN_URL, nextUrl));
+  // /login, /register เดิม (bookmark/ลิงก์เก่า) → เปิด modal บนหน้าแรกแทน
+  if (AUTH_SHIM[path]) {
+    return NextResponse.redirect(new URL(AUTH_SHIM[path], nextUrl));
   }
 
   if (!PUBLIC_PATHS.has(path)) {
