@@ -13,11 +13,12 @@ import { buildDefaultBoardColumns } from "./project-defaults";
 /** สร้าง board default ให้ project (เรียกตอนสร้าง project — T3.3) */
 export async function createDefaultBoard(
   project: Pick<IProject, "_id" | "workflow">,
+  boardType: "kanban" | "scrum" = "kanban",
   session?: ClientSession,
 ): Promise<void> {
   const columns = buildDefaultBoardColumns(project.workflow);
   await Board.create(
-    [{ projectId: project._id, name: "Board", type: "kanban", columns }],
+    [{ projectId: project._id, name: "Board", type: boardType, columns }],
     session ? { session } : undefined,
   );
 }

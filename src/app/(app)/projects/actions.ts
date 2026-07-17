@@ -24,6 +24,7 @@ export async function createProjectAction(
     key: formData.get("key"),
     name: formData.get("name"),
     description: formData.get("description") || undefined,
+    template: formData.get("template") || undefined,
   });
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
 

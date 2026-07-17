@@ -15,7 +15,7 @@ import {
   type CreateProjectInput,
   type UpdateProjectInput,
 } from "@/server/validation/project.schema";
-import { buildDefaultProjectConfig } from "./project-defaults";
+import { buildProjectConfig } from "./project-defaults";
 import { createDefaultBoard } from "./board.service";
 
 interface Actor {
@@ -37,7 +37,7 @@ export async function createProject(
 
   await connectDB();
 
-  const config = buildDefaultProjectConfig();
+  const config = buildProjectConfig(data.template);
   const userId = new Types.ObjectId(actor.userId);
 
   try {
@@ -53,7 +53,7 @@ export async function createProject(
     });
     // สร้าง Kanban board default (T3.3) — ล้มเหลวไม่ควรทำให้สร้าง project พัง
     // (getBoardForProject จะ self-heal สร้างให้ภายหลังถ้ายังไม่มี)
-    await createDefaultBoard(project).catch((err) => {
+    await createDefaultBoard(project, config.boardType).catch((err) => {
       console.error("[createProject] createDefaultBoard failed", err);
     });
     return project;
