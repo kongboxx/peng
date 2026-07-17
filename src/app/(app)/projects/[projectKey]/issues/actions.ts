@@ -52,11 +52,11 @@ function parseCustomFields(
     const id = f._id.toString();
     const key = `cf_${id}`;
     if (f.type === "multiselect") {
-      const vals = formData
+      // [] = ล้างค่า; validateCustomFields จัดการ empty (skip ตอน create / null ตอน update)
+      out[id] = formData
         .getAll(key)
         .filter((v): v is string => typeof v === "string" && v.trim() !== "")
         .map((v) => v.trim());
-      if (vals.length) out[id] = vals;
     } else if (f.type === "checkbox") {
       // hidden mirror + checkbox → เอาค่าท้ายสุด
       const all = formData
@@ -65,8 +65,9 @@ function parseCustomFields(
       const last = all[all.length - 1];
       out[id] = last === "true" || last === "on";
     } else {
+      // "" = ล้างค่า (ส่งเข้า validateCustomFields ให้ตัดสินใจ)
       const v = formData.get(key);
-      if (typeof v === "string" && v.trim() !== "") out[id] = v.trim();
+      out[id] = typeof v === "string" ? v.trim() : "";
     }
   }
   return Object.keys(out).length ? out : undefined;

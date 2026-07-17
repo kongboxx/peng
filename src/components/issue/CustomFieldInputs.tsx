@@ -56,7 +56,13 @@ export function CustomFieldInputs({
               <input
                 name={name}
                 type="date"
-                defaultValue={typeof v === "string" ? v.slice(0, 10) : ""}
+                defaultValue={
+                  v instanceof Date
+                    ? v.toISOString().slice(0, 10)
+                    : typeof v === "string"
+                      ? v.slice(0, 10)
+                      : ""
+                }
                 disabled={disabled}
                 className={fieldClass}
               />
