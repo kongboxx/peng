@@ -1,0 +1,148 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import {
+  getNewIssueMeta,
+  type NewIssueMeta,
+} from "@/app/(app)/projects/[projectKey]/issues/actions";
+import { NewIssueForm } from "@/components/issue/NewIssueForm";
+import { Modal } from "@/components/ui/Modal";
+import { PlusIcon } from "./icons";
+
+interface ProjectLink {
+  key: string;
+  name: string;
+}
+
+/**
+ * ปุ่ม Create กลางบน top bar — เปิดฟอร์มสร้างงานใน modal จากทุกหน้า.
+ * เลือก/สลับโปรเจกต์ได้ในตัว; สร้างเสร็จปิด modal แล้ว refresh หน้าเดิม
+ * (บอร์ด/ลิสต์ที่อยู่ข้างหลังอัปเดตเห็นการ์ดใหม่ทันที) — ไม่เด้งออกจาก context.
+ */
+export function GlobalCreate({
+  projects,
+  label,
+}: {
+  projects: ProjectLink[];
+  label: string;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [projectKey, setProjectKey] = useState<string | null>(null);
+  const [meta, setMeta] = useState<NewIssueMeta | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const currentKey = pathname.match(/^\/projects\/([^/]+)/)?.[1] ?? null;
+
+  // เลือกโปรเจกต์ + รีเซ็ตสถานะโหลด (เรียกจาก event handler เท่านั้น)
+  function selectProject(key: string) {
+    setProjectKey(key);
+    setLoading(true);
+    setMeta(null);
+    setError(null);
+  }
+
+  function openModal() {
+    const preferred =
+      currentKey && projects.some((p) => p.key === currentKey)
+        ? currentKey
+        : projects[0].key;
+    selectProject(preferred);
+    setOpen(true);
+  }
+
+  // โหลด config ของโปรเจกต์ที่เลือก (ตอนเปิด / ตอนสลับโปรเจกต์)
+  useEffect(() => {
+    if (!open || !projectKey) return;
+    let cancelled = false;
+    getNewIssueMeta(projectKey).then((r) => {
+      if (cancelled) return;
+      if (r.error) setError(r.error);
+      else setMeta(r.meta ?? null);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, projectKey]);
+
+  function handleCreated() {
+    setOpen(false);
+    router.refresh();
+  }
+
+  // ยังไม่มีโปรเจกต์ → ปุ่มพาไปสร้างโปรเจกต์แทน
+  if (projects.length === 0) {
+    return (
+      <Link
+        href="/projects/new"
+        className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+      >
+        <PlusIcon className="h-4 w-4" />
+        {label}
+      </Link>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={openModal}
+        className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+      >
+        <PlusIcon className="h-4 w-4" />
+        {label}
+      </button>
+
+      <Modal open={open} onClose={() => setOpen(false)} title={label} size="lg">
+        {projects.length > 1 && (
+          <label className="mb-4 flex flex-col gap-1 text-sm">
+            <span className="text-muted">โปรเจกต์</span>
+            <select
+              value={projectKey ?? ""}
+              onChange={(e) => selectProject(e.target.value)}
+              className="rounded-md border border-border bg-transparent px-3 py-2 outline-none focus:border-accent"
+            >
+              {projects.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name} ({p.key})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {loading && (
+          <p className="py-8 text-center text-sm text-muted">กำลังโหลด…</p>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
+        {!loading && !error && meta && projectKey && (
+          <NewIssueForm
+            key={projectKey}
+            projectKey={projectKey}
+            issueTypes={meta.issueTypes}
+            members={meta.members}
+            parents={meta.parents}
+            customFields={meta.customFields}
+            onCreated={handleCreated}
+          />
+        )}
+      </Modal>
+    </>
+  );
+}

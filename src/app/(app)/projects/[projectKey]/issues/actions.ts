@@ -8,9 +8,19 @@ import {
   createIssue,
   updateIssue,
   setWatching,
+  listIssuesForProject,
 } from "@/server/services/issue.service";
-import { getProjectForUser } from "@/server/services/project.service";
+import {
+  getProjectForUser,
+  getMemberOptions,
+} from "@/server/services/project.service";
+import { can } from "@/server/auth/rbac";
 import type { ICustomFieldDef } from "@/server/models";
+import type {
+  IssueTypeOption,
+  PickerOption,
+  CustomFieldView,
+} from "@/components/issue/types";
 import {
   createSubtask,
   toggleSubtask,
@@ -109,6 +119,114 @@ export async function createIssueAction(
   }
 
   redirect(`/projects/${projectKey}/issues/${createdKey}`);
+}
+
+/** state ของฟอร์มสร้างงานในโหมด modal — ไม่ redirect แต่คืน key ที่สร้าง */
+export type CreateIssueState = FormState & {
+  ok?: boolean;
+  createdKey?: string;
+};
+
+/**
+ * สร้างงานจาก modal (ปุ่ม Create กลาง) — เหมือน createIssueAction แต่ไม่ redirect
+ * ออกจากหน้า: คืน { ok, createdKey } แล้วให้ client ปิด modal + refresh หน้าเดิม.
+ */
+export async function createIssueModalAction(
+  projectKey: string,
+  _prev: CreateIssueState,
+  formData: FormData,
+): Promise<CreateIssueState> {
+  const { userId } = await requireUser();
+
+  const sp = str(formData, "storyPoints");
+  let createdKey: string;
+  try {
+    const { project } = await getProjectForUser(projectKey, userId);
+    const input = {
+      typeId: str(formData, "typeId"),
+      summary: str(formData, "summary"),
+      description: str(formData, "description"),
+      priority: str(formData, "priority"),
+      parentId: str(formData, "parentId"),
+      assigneeId: str(formData, "assigneeId"),
+      storyPoints: sp !== undefined ? Number(sp) : undefined,
+      labels: parseLabels(formData),
+      customFields: parseCustomFields(formData, project.customFields ?? []),
+    };
+    const issue = await createIssue(projectKey, input, userId);
+    createdKey = issue.key;
+  } catch (err) {
+    if (isAppError(err)) {
+      return {
+        error: err.message,
+        fieldErrors: err.field ? { [err.field]: err.message } : undefined,
+      };
+    }
+    console.error("[createIssueModalAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+
+  // อัปเดต cache ของหน้าโปรเจกต์ (บอร์ด/ภาพรวม/backlog) ที่อยู่ใต้ modal
+  revalidatePath(`/projects/${projectKey}`, "layout");
+  return { ok: true, createdKey };
+}
+
+/** config ที่ฟอร์มสร้างงานต้องใช้ (โหลดตอนเปิด modal / เปลี่ยนโปรเจกต์) */
+export type NewIssueMeta = {
+  issueTypes: IssueTypeOption[];
+  members: PickerOption[];
+  parents: PickerOption[];
+  customFields: CustomFieldView[];
+};
+
+/**
+ * ดึง config ของโปรเจกต์สำหรับฟอร์มสร้างงานใน modal.
+ * คืน { error } ถ้าไม่มีสิทธิ์สร้างงาน (Viewer) หรือเข้าถึงโปรเจกต์ไม่ได้.
+ */
+export async function getNewIssueMeta(
+  projectKey: string,
+): Promise<{ meta?: NewIssueMeta; error?: string }> {
+  const { userId } = await requireUser();
+  try {
+    const { project, role } = await getProjectForUser(projectKey, userId);
+    if (!can(role, "issue:write")) {
+      return { error: "คุณไม่มีสิทธิ์สร้างงานในโปรเจกต์นี้" };
+    }
+    const issues = await listIssuesForProject(projectKey, userId);
+    const members = await getMemberOptions(project);
+
+    const levelByType = new Map(
+      project.issueTypes.map((t) => [t._id.toString(), t.level]),
+    );
+    const parents = issues
+      .filter((i) => (levelByType.get(i.typeId.toString()) ?? 0) >= 2)
+      .map((i) => ({ id: i._id.toString(), label: `${i.key} · ${i.summary}` }));
+
+    const issueTypes = project.issueTypes.map((t) => ({
+      id: t._id.toString(),
+      name: t.name,
+      icon: t.icon,
+    }));
+
+    const customFields: CustomFieldView[] = [...(project.customFields ?? [])]
+      .sort((a, b) => a.order - b.order)
+      .map((f) => ({
+        id: f._id.toString(),
+        name: f.name,
+        type: f.type,
+        required: f.required,
+        options: f.options.map((o) => ({
+          id: o._id.toString(),
+          label: o.label,
+        })),
+      }));
+
+    return { meta: { issueTypes, members, parents, customFields } };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[getNewIssueMeta]", err);
+    return { error: "โหลดข้อมูลโปรเจกต์ไม่สำเร็จ" };
+  }
 }
 
 export async function updateIssueAction(

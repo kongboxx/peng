@@ -1,15 +1,18 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
-import { createIssueAction } from "@/app/(app)/projects/[projectKey]/issues/actions";
+import {
+  createIssueAction,
+  createIssueModalAction,
+  type CreateIssueState,
+} from "@/app/(app)/projects/[projectKey]/issues/actions";
 import { PRIORITIES, DEFAULT_PRIORITY } from "@/lib/constants";
-import type { FormState } from "@/lib/form";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { CustomFieldInputs } from "./CustomFieldInputs";
 import type { IssueTypeOption, PickerOption, CustomFieldView } from "./types";
 
-const initialState: FormState = {};
+const initialState: CreateIssueState = {};
 const inputClass =
   "rounded-md border border-foreground/20 bg-transparent px-3 py-2 outline-none focus:border-foreground/50";
 
@@ -19,20 +22,41 @@ export function NewIssueForm({
   members,
   parents,
   customFields,
+  onCreated,
 }: {
   projectKey: string;
   issueTypes: IssueTypeOption[];
   members: PickerOption[];
   parents: PickerOption[];
   customFields: CustomFieldView[];
+  /** โหมด modal: สร้างเสร็จเรียก callback แทนการ redirect ออกจากหน้า */
+  onCreated?: (key: string) => void;
 }) {
-  const action = createIssueAction.bind(null, projectKey);
-  const [state, formAction, pending] = useActionState(action, initialState);
+  const action = onCreated
+    ? createIssueModalAction.bind(null, projectKey)
+    : createIssueAction.bind(null, projectKey);
+  const [state, formAction, pending] = useActionState<
+    CreateIssueState,
+    FormData
+  >(action, initialState);
+
+  // โหมด modal: เมื่อสร้างสำเร็จ เรียก onCreated ครั้งเดียวต่อการสร้าง
+  const lastCreated = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      state.ok &&
+      state.createdKey &&
+      state.createdKey !== lastCreated.current
+    ) {
+      lastCreated.current = state.createdKey;
+      onCreated?.(state.createdKey);
+    }
+  }, [state, onCreated]);
 
   return (
     <form
       action={formAction}
-      className="flex max-w-lg flex-col gap-4"
+      className={`flex flex-col gap-4 ${onCreated ? "w-full" : "max-w-lg"}`}
       noValidate
     >
       {state.error && (

@@ -794,6 +794,13 @@ export default function BoardClient({
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // sync จาก server เมื่อ props เปลี่ยน (เช่น สร้างงานจาก modal → router.refresh()).
+  // initialColumns เปลี่ยน reference เฉพาะตอน server re-render — ไม่ชนกับ optimistic DnD ระหว่างเฟรม
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setColumns(initialColumns);
+  }, [initialColumns]);
+
   // ── multi-select + bulk edit ── เลือกได้เมื่อมีสิทธิ์ issue:write (เท่ากับ canCreateIssue)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);

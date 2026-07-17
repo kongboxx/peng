@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
+import { GlobalCreate } from "@/components/shell/GlobalCreate";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
@@ -305,6 +306,7 @@ export function AppShell({
           <div className="flex flex-1 justify-start">
             <GlobalSearch dict={dict.search} />
           </div>
+          <GlobalCreate projects={projects} label={dict.nav.createIssue} />
           <ThemeToggle />
           <LocaleSwitcher current={locale} />
           <NotificationBell locale={locale} dict={dict.notifications} />
