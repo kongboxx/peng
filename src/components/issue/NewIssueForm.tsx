@@ -6,7 +6,8 @@ import { createIssueAction } from "@/app/(app)/projects/[projectKey]/issues/acti
 import { PRIORITIES, DEFAULT_PRIORITY } from "@/lib/constants";
 import type { FormState } from "@/lib/form";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
-import type { IssueTypeOption, PickerOption } from "./types";
+import { CustomFieldInputs } from "./CustomFieldInputs";
+import type { IssueTypeOption, PickerOption, CustomFieldView } from "./types";
 
 const initialState: FormState = {};
 const inputClass =
@@ -17,11 +18,13 @@ export function NewIssueForm({
   issueTypes,
   members,
   parents,
+  customFields,
 }: {
   projectKey: string;
   issueTypes: IssueTypeOption[];
   members: PickerOption[];
   parents: PickerOption[];
+  customFields: CustomFieldView[];
 }) {
   const action = createIssueAction.bind(null, projectKey);
   const [state, formAction, pending] = useActionState(action, initialState);
@@ -139,6 +142,11 @@ export function NewIssueForm({
           className={inputClass}
         />
       </label>
+
+      <CustomFieldInputs
+        fields={customFields}
+        fieldErrors={state.fieldErrors}
+      />
 
       <button
         type="submit"

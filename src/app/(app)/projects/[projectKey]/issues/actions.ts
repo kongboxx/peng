@@ -9,6 +9,8 @@ import {
   updateIssue,
   setWatching,
 } from "@/server/services/issue.service";
+import { getProjectForUser } from "@/server/services/project.service";
+import type { ICustomFieldDef } from "@/server/models";
 import {
   createSubtask,
   toggleSubtask,
@@ -40,6 +42,36 @@ function parseLabels(formData: FormData): string[] | undefined {
     .filter(Boolean);
 }
 
+/** ประกอบค่า custom field จาก FormData (ต้องรู้ชนิดจาก def) */
+function parseCustomFields(
+  formData: FormData,
+  defs: ICustomFieldDef[],
+): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {};
+  for (const f of defs) {
+    const id = f._id.toString();
+    const key = `cf_${id}`;
+    if (f.type === "multiselect") {
+      const vals = formData
+        .getAll(key)
+        .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+        .map((v) => v.trim());
+      if (vals.length) out[id] = vals;
+    } else if (f.type === "checkbox") {
+      // hidden mirror + checkbox → เอาค่าท้ายสุด
+      const all = formData
+        .getAll(key)
+        .filter((v): v is string => typeof v === "string");
+      const last = all[all.length - 1];
+      out[id] = last === "true" || last === "on";
+    } else {
+      const v = formData.get(key);
+      if (typeof v === "string" && v.trim() !== "") out[id] = v.trim();
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export async function createIssueAction(
   projectKey: string,
   _prev: FormState,
@@ -48,19 +80,20 @@ export async function createIssueAction(
   const { userId } = await requireUser();
 
   const sp = str(formData, "storyPoints");
-  const input = {
-    typeId: str(formData, "typeId"),
-    summary: str(formData, "summary"),
-    description: str(formData, "description"),
-    priority: str(formData, "priority"),
-    parentId: str(formData, "parentId"),
-    assigneeId: str(formData, "assigneeId"),
-    storyPoints: sp !== undefined ? Number(sp) : undefined,
-    labels: parseLabels(formData),
-  };
-
   let createdKey: string;
   try {
+    const { project } = await getProjectForUser(projectKey, userId);
+    const input = {
+      typeId: str(formData, "typeId"),
+      summary: str(formData, "summary"),
+      description: str(formData, "description"),
+      priority: str(formData, "priority"),
+      parentId: str(formData, "parentId"),
+      assigneeId: str(formData, "assigneeId"),
+      storyPoints: sp !== undefined ? Number(sp) : undefined,
+      labels: parseLabels(formData),
+      customFields: parseCustomFields(formData, project.customFields ?? []),
+    };
     const issue = await createIssue(projectKey, input, userId);
     createdKey = issue.key;
   } catch (err) {

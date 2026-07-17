@@ -9,6 +9,7 @@ import {
 import { listIssuesForProject } from "@/server/services/issue.service";
 import { can } from "@/server/auth/rbac";
 import { NewIssueForm } from "@/components/issue/NewIssueForm";
+import type { CustomFieldView } from "@/components/issue/types";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -37,6 +38,16 @@ export default async function NewIssuePage({ params }: Props) {
     icon: t.icon,
   }));
 
+  const customFields: CustomFieldView[] = [...(project.customFields ?? [])]
+    .sort((a, b) => a.order - b.order)
+    .map((f) => ({
+      id: f._id.toString(),
+      name: f.name,
+      type: f.type,
+      required: f.required,
+      options: f.options.map((o) => ({ id: o._id.toString(), label: o.label })),
+    }));
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -53,6 +64,7 @@ export default async function NewIssuePage({ params }: Props) {
         issueTypes={issueTypes}
         members={members}
         parents={parents}
+        customFields={customFields}
       />
     </div>
   );
