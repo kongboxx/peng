@@ -1,5 +1,13 @@
+import { Types } from "mongoose";
+
 import { connectDB } from "@/server/db/connect";
-import { Issue, type IProject } from "@/server/models";
+import {
+  Issue,
+  Sprint,
+  StatusHistory,
+  type IProject,
+  type ISprint,
+} from "@/server/models";
 import { PRIORITIES } from "@/lib/constants";
 import { getProjectForUser, getMemberDirectory } from "./project.service";
 
@@ -195,4 +203,189 @@ export async function getProjectReport(
   };
 
   return { report, project };
+}
+
+// ─────────────────────────── Burndown (FR-008 / velocity) ───────────────────────────
+
+export interface BurndownPoint {
+  /** วันที่ (yyyy-MM-dd) */
+  date: string;
+  /** เส้นอุดมคติ (ลดเป็นเส้นตรงจาก committed → 0) */
+  ideal: number;
+  /** งานคงเหลือจริง — null สำหรับวันในอนาคต (ยังไม่ถึง) */
+  remaining: number | null;
+}
+
+export type SprintBurndown =
+  | { status: "none" }
+  | { status: "no-dates"; sprintName: string }
+  | {
+      status: "ok";
+      sprintName: string;
+      start: string;
+      end: string;
+      committed: number;
+      unit: "points" | "issues";
+      points: BurndownPoint[];
+    };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_BURNDOWN_DAYS = 60;
+
+/** normalize เป็นเที่ยงคืน UTC เพื่อเดินวันแบบไม่เพี้ยนตาม timezone */
+function utcMidnight(d: Date): number {
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+function ymd(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Burndown ของ sprint ที่กำลัง active (FR-008) — คำนวณงานคงเหลือรายวัน
+ * เทียบเส้นอุดมคติ. หน่วยเป็น story points ถ้ามี ไม่งั้นนับเป็นจำนวนงาน.
+ */
+export async function getSprintBurndown(
+  projectKey: string,
+  userId: string,
+): Promise<SprintBurndown> {
+  const { project } = await getProjectForUser(projectKey, userId);
+  await connectDB();
+
+  const sprint = await Sprint.findOne({
+    projectId: project._id,
+    state: "ACTIVE",
+  }).lean<ISprint>();
+  if (!sprint) return { status: "none" };
+  if (!sprint.startDate || !sprint.endDate) {
+    return { status: "no-dates", sprintName: sprint.name };
+  }
+
+  const issues = await Issue.find({
+    sprintId: sprint._id,
+    deletedAt: null,
+  })
+    .select("_id storyPoints statusCategory")
+    .lean<
+      {
+        _id: Types.ObjectId;
+        storyPoints?: number | null;
+        statusCategory: string;
+      }[]
+    >();
+
+  const totalPoints = issues.reduce((s, i) => s + (i.storyPoints ?? 0), 0);
+  const unit: "points" | "issues" = totalPoints > 0 ? "points" : "issues";
+  const weight = (i: { storyPoints?: number | null }) =>
+    unit === "points" ? (i.storyPoints ?? 0) : 1;
+  const committed = issues.reduce((s, i) => s + weight(i), 0);
+
+  // statusId ที่จัดอยู่หมวด DONE (ตาม workflow ของโปรเจกต์)
+  const doneStatusIds = new Set(
+    project.workflow.statuses
+      .filter((s) => s.category === "DONE")
+      .map((s) => s._id.toString()),
+  );
+  const doneOids = [...doneStatusIds].map((id) => new Types.ObjectId(id));
+
+  // วันที่งานแต่ละใบ "เข้าหมวด DONE" ล่าสุด (จาก status history)
+  const doneIssues = issues.filter((i) => doneStatusIds.has(i.statusCategory));
+  const doneWeightById = new Map(
+    doneIssues.map((i) => [i._id.toString(), weight(i)]),
+  );
+  const doneDateById = new Map<string, number>();
+  if (doneIssues.length > 0) {
+    const history = await StatusHistory.find({
+      issueId: { $in: doneIssues.map((i) => i._id) },
+      toStatusId: { $in: doneOids },
+    })
+      .select("issueId changedAt")
+      .sort({ changedAt: 1 })
+      .lean<{ issueId: Types.ObjectId; changedAt: Date }[]>();
+    // sort asc → เขียนทับด้วยค่าล่าสุด (ครั้งที่เข้า DONE ล่าสุด)
+    for (const h of history) {
+      doneDateById.set(h.issueId.toString(), h.changedAt.getTime());
+    }
+    // งานที่ done แต่ไม่มีประวัติ (เช่น seed) → ถือว่าเสร็จตั้งแต่เริ่ม sprint
+    for (const i of doneIssues) {
+      const id = i._id.toString();
+      if (!doneDateById.has(id))
+        doneDateById.set(id, utcMidnight(sprint.startDate));
+    }
+  }
+
+  const start = utcMidnight(sprint.startDate);
+  const end = utcMidnight(sprint.endDate);
+  const todayEnd = utcMidnight(new Date()) + DAY_MS - 1;
+  const steps = Math.min(
+    MAX_BURNDOWN_DAYS,
+    Math.max(1, Math.round((end - start) / DAY_MS)),
+  );
+
+  const points: BurndownPoint[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const dayStart = start + i * DAY_MS;
+    const dayEnd = dayStart + DAY_MS - 1;
+    const ideal = Math.round(((committed * (steps - i)) / steps) * 10) / 10;
+
+    let remaining: number | null = null;
+    if (dayStart <= todayEnd) {
+      let burned = 0;
+      for (const [id, w] of doneWeightById) {
+        const doneAt = doneDateById.get(id);
+        if (doneAt !== undefined && doneAt <= dayEnd) burned += w;
+      }
+      remaining = committed - burned;
+    }
+    points.push({ date: ymd(dayStart), ideal, remaining });
+  }
+
+  return {
+    status: "ok",
+    sprintName: sprint.name,
+    start: ymd(start),
+    end: ymd(end),
+    committed,
+    unit,
+    points,
+  };
+}
+
+export interface VelocitySprint {
+  name: string;
+  committed: number;
+  completed: number;
+}
+
+/**
+ * Velocity — เทียบ points ที่ commit vs ทำเสร็จ ของ sprint ที่ปิดแล้ว (BR-009).
+ * ใช้ snapshot committedPoints/completedPoints ที่เก็บตอนปิด sprint.
+ */
+export async function getVelocity(
+  projectKey: string,
+  userId: string,
+): Promise<VelocitySprint[]> {
+  const { project } = await getProjectForUser(projectKey, userId);
+  await connectDB();
+
+  const sprints = await Sprint.find({
+    projectId: project._id,
+    state: "CLOSED",
+  })
+    .sort({ completedAt: 1, createdAt: 1 })
+    .limit(8)
+    .select("name committedPoints completedPoints")
+    .lean<
+      {
+        name: string;
+        committedPoints?: number | null;
+        completedPoints?: number | null;
+      }[]
+    >();
+
+  return sprints.map((s) => ({
+    name: s.name,
+    committed: s.committedPoints ?? 0,
+    completed: s.completedPoints ?? 0,
+  }));
 }

@@ -1,4 +1,8 @@
-import type { CountSlice } from "@/server/services/report.service";
+import type {
+  CountSlice,
+  BurndownPoint,
+  VelocitySprint,
+} from "@/server/services/report.service";
 
 /** การ์ดตัวเลขสรุป (stat) แบบ Jira dashboard gadget */
 export function StatCard({
@@ -106,6 +110,166 @@ export function StatusDonut({
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Burndown chart (SVG) — เส้นอุดมคติ (ประ) เทียบงานคงเหลือจริง (ทึบ) */
+export function BurndownChart({
+  points,
+  committed,
+  unit,
+}: {
+  points: BurndownPoint[];
+  committed: number;
+  unit: "points" | "issues";
+}) {
+  const W = 640;
+  const H = 240;
+  const padL = 34;
+  const padR = 14;
+  const padT = 14;
+  const padB = 30;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+
+  const n = points.length;
+  const yMax = Math.max(1, committed);
+  const x = (i: number) => padL + (n <= 1 ? 0 : (i / (n - 1)) * innerW);
+  const y = (v: number) => padT + (1 - v / yMax) * innerH;
+
+  const idealPts = points.map((p, i) => `${x(i)},${y(p.ideal)}`).join(" ");
+  const actualPts = points
+    .map((p, i) => (p.remaining === null ? null : `${x(i)},${y(p.remaining)}`))
+    .filter((s): s is string => s !== null)
+    .join(" ");
+
+  // เส้นแนวนอนอ้างอิง (0 / กลาง / เต็ม)
+  const yTicks = [0, Math.round(yMax / 2), yMax];
+  const unitLabel = unit === "points" ? "points" : "งาน";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="w-full overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-auto w-full min-w-[520px]"
+          role="img"
+          aria-label="กราฟ burndown"
+        >
+          {yTicks.map((t) => (
+            <g key={t}>
+              <line
+                x1={padL}
+                x2={W - padR}
+                y1={y(t)}
+                y2={y(t)}
+                stroke="var(--border)"
+                strokeWidth="1"
+              />
+              <text
+                x={padL - 6}
+                y={y(t)}
+                textAnchor="end"
+                dominantBaseline="central"
+                className="fill-[var(--muted)] text-[11px]"
+              >
+                {t}
+              </text>
+            </g>
+          ))}
+
+          {/* เส้นอุดมคติ (ประ) */}
+          <polyline
+            points={idealPts}
+            fill="none"
+            stroke="var(--muted)"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+          />
+          {/* งานคงเหลือจริง (ทึบ) */}
+          {actualPts && (
+            <polyline
+              points={actualPts}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          )}
+
+          <text x={padL} y={H - 8} className="fill-[var(--muted)] text-[11px]">
+            {points[0]?.date}
+          </text>
+          <text
+            x={W - padR}
+            y={H - 8}
+            textAnchor="end"
+            className="fill-[var(--muted)] text-[11px]"
+          >
+            {points[n - 1]?.date}
+          </text>
+        </svg>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-0.5 w-5 bg-accent" />
+          คงเหลือจริง
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-0.5 w-5"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)",
+            }}
+          />
+          อุดมคติ
+        </span>
+        <span className="ml-auto">
+          เริ่มต้น {committed} {unitLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Velocity — แท่งเทียบ commit vs เสร็จจริง ต่อ sprint ที่ปิดแล้ว */
+export function VelocityList({ sprints }: { sprints: VelocitySprint[] }) {
+  if (sprints.length === 0) {
+    return <p className="text-sm text-muted">— ยังไม่มี sprint ที่ปิด —</p>;
+  }
+  const max = Math.max(
+    1,
+    ...sprints.flatMap((s) => [s.committed, s.completed]),
+  );
+  return (
+    <ul className="flex flex-col gap-3">
+      {sprints.map((s) => (
+        <li key={s.name} className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-sm">
+            <span className="min-w-0 truncate font-medium">{s.name}</span>
+            <span className="shrink-0 text-xs text-muted">
+              {s.completed}/{s.committed} pts
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-surface-hover">
+              <div
+                className="h-full rounded-full bg-muted/60"
+                style={{ width: `${(s.committed / max) * 100}%` }}
+              />
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-surface-hover">
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${(s.completed / max) * 100}%` }}
+              />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

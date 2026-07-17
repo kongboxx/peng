@@ -1,10 +1,20 @@
 import Link from "next/link";
 
 import { requireUser } from "@/server/auth/session";
-import { getProjectReport } from "@/server/services/report.service";
+import {
+  getProjectReport,
+  getSprintBurndown,
+  getVelocity,
+} from "@/server/services/report.service";
 import { resolveLocale } from "@/i18n/request";
 import { formatDate } from "@/i18n/format";
-import { StatCard, StatusDonut, BarList } from "@/components/report/charts";
+import {
+  StatCard,
+  StatusDonut,
+  BarList,
+  BurndownChart,
+  VelocityList,
+} from "@/components/report/charts";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -15,8 +25,10 @@ export const metadata = { title: "รายงาน · แพลนเอง" }
 export default async function ProjectReportsPage({ params }: Props) {
   const { projectKey } = await params;
   const { userId } = await requireUser();
-  const [{ report, project }, locale] = await Promise.all([
+  const [{ report, project }, burndown, velocity, locale] = await Promise.all([
     getProjectReport(projectKey, userId),
+    getSprintBurndown(projectKey, userId),
+    getVelocity(projectKey, userId),
     resolveLocale(),
   ]);
 
@@ -90,6 +102,53 @@ export default async function ProjectReportsPage({ params }: Props) {
                   ))}
                 </ul>
               )}
+            </section>
+          </div>
+
+          {/* burndown + velocity */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold">Burndown</h2>
+                {burndown.status === "ok" && (
+                  <span className="truncate text-xs text-muted">
+                    {burndown.sprintName}
+                  </span>
+                )}
+              </div>
+              {burndown.status === "ok" ? (
+                <BurndownChart
+                  points={burndown.points}
+                  committed={burndown.committed}
+                  unit={burndown.unit}
+                />
+              ) : burndown.status === "no-dates" ? (
+                <p className="text-sm text-muted">
+                  sprint “{burndown.sprintName}” ยังไม่ได้ตั้งวันเริ่ม/สิ้นสุด —
+                  ตั้งวันที่เพื่อดู burndown
+                </p>
+              ) : (
+                <p className="text-sm text-muted">
+                  ยังไม่มี sprint ที่กำลังทำอยู่ (active)
+                </p>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Velocity</h2>
+                <div className="flex items-center gap-3 text-xs text-muted">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-muted/60" />
+                    commit
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-accent" />
+                    เสร็จจริง
+                  </span>
+                </div>
+              </div>
+              <VelocityList sprints={velocity} />
             </section>
           </div>
 
