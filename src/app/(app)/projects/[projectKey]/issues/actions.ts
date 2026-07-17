@@ -1,11 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/server/auth/session";
 import { createIssue, updateIssue } from "@/server/services/issue.service";
+import {
+  createSubtask,
+  toggleSubtask,
+  type SubtaskView,
+} from "@/server/services/subtask.service";
 import { isAppError } from "@/server/errors/AppError";
 import type { FormState } from "@/lib/form";
+
+type SubtaskResult = { subtask: SubtaskView } | { error: string };
 
 function str(formData: FormData, key: string): string | undefined {
   const v = formData.get(key);
@@ -91,4 +99,45 @@ export async function updateIssueAction(
   }
 
   redirect(`/projects/${projectKey}/issues/${issueKey}`);
+}
+
+/** เพิ่มงานย่อยแบบ inline จาก checklist บนหน้างานหลัก (D3) */
+export async function addSubtaskAction(
+  projectKey: string,
+  parentKey: string,
+  summary: string,
+): Promise<SubtaskResult> {
+  const { userId } = await requireUser();
+  const clean = summary.trim();
+  if (!clean) return { error: "กรุณากรอกหัวข้องานย่อย" };
+
+  try {
+    const subtask = await createSubtask(projectKey, parentKey, clean, userId);
+    revalidatePath(`/projects/${projectKey}/issues/${parentKey}`);
+    return { subtask };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[addSubtaskAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+/** ติ๊ก done/undone งานย่อยจาก checklist (D3) */
+export async function toggleSubtaskAction(
+  projectKey: string,
+  parentKey: string,
+  subtaskKey: string,
+  done: boolean,
+): Promise<SubtaskResult> {
+  const { userId } = await requireUser();
+
+  try {
+    const subtask = await toggleSubtask(projectKey, subtaskKey, done, userId);
+    revalidatePath(`/projects/${projectKey}/issues/${parentKey}`);
+    return { subtask };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[toggleSubtaskAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
 }

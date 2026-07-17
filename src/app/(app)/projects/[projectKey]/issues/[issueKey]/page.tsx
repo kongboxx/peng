@@ -7,11 +7,14 @@ import {
   getMemberDirectory,
 } from "@/server/services/project.service";
 import { getIssueForUser } from "@/server/services/issue.service";
+import { listSubtasks } from "@/server/services/subtask.service";
 import { listCommentsForIssue } from "@/server/services/comment.service";
 import { listActivityViewForIssue } from "@/server/services/activity.service";
 import { can } from "@/server/auth/rbac";
+import { ISSUE_LEVEL } from "@/lib/constants";
 import { resolveLocale } from "@/i18n/request";
 import { EditIssueForm } from "@/components/issue/EditIssueForm";
+import { SubtaskChecklist } from "@/components/issue/SubtaskChecklist";
 import { IssueDiscussion } from "@/components/issue/IssueDiscussion";
 
 interface Props {
@@ -38,6 +41,12 @@ export default async function IssueDetailPage({ params }: Props) {
     (s) => s._id.toString() === issue.statusId.toString(),
   );
   const canEdit = can(role, "issue:write");
+
+  // งานย่อย (D3) — เฉพาะงานระดับ STANDARD (Story/Task/Bug) ที่มี subtask เป็นลูกได้
+  const canHaveSubtasks = type?.level === ISSUE_LEVEL.STANDARD;
+  const subtasks = canHaveSubtasks
+    ? await listSubtasks(issue._id, project)
+    : [];
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -71,6 +80,15 @@ export default async function IssueDetailPage({ params }: Props) {
         members={members}
         canEdit={canEdit}
       >
+        {canHaveSubtasks && (
+          <SubtaskChecklist
+            projectKey={project.key}
+            parentKey={issue.key}
+            initial={subtasks}
+            canCreate={canEdit}
+            canToggle={can(role, "issue:transition")}
+          />
+        )}
         <IssueDiscussion
           issueKey={issue.key}
           currentUserId={userId}
