@@ -37,6 +37,7 @@ export function EditIssueForm({
   storyPoints,
   assigneeId,
   labels,
+  startDate,
   dueDate,
   members,
   watchers,
@@ -54,7 +55,8 @@ export function EditIssueForm({
   storyPoints?: number | null;
   assigneeId?: string | null;
   labels: string[];
-  /** กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date) */
+  /** วันเริ่ม/กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date) */
+  startDate?: string;
   dueDate?: string;
   members: PickerOption[];
   watchers: { id: string; name: string }[];
@@ -168,6 +170,16 @@ export function EditIssueForm({
               type="number"
               min={0}
               defaultValue={storyPoints ?? ""}
+              disabled={!canEdit}
+              className={fieldClass}
+            />
+          </PanelRow>
+
+          <PanelRow label="วันเริ่ม">
+            <input
+              name="startDate"
+              type="date"
+              defaultValue={startDate ?? ""}
               disabled={!canEdit}
               className={fieldClass}
             />

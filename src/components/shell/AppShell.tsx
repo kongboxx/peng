@@ -14,6 +14,7 @@ import type { Dictionary } from "@/i18n/dictionaries/th";
 import {
   DashboardIcon,
   FolderIcon,
+  RoadmapIcon,
   BoardIcon,
   BacklogIcon,
   ReportIcon,
@@ -131,6 +132,14 @@ export function AppShell({
                   active={isProjectSub("")}
                   icon={<FolderIcon />}
                   label={dict.nav.overview}
+                />
+                <NavItem
+                  href={`/projects/${currentProject.key}/roadmap`}
+                  active={pathname.startsWith(
+                    `/projects/${currentProject.key}/roadmap`,
+                  )}
+                  icon={<RoadmapIcon />}
+                  label={dict.nav.roadmap}
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/board`}

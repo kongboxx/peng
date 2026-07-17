@@ -72,6 +72,16 @@ export function ReportIcon({ className }: IconProps) {
   );
 }
 
+export function RoadmapIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden>
+      <rect x="3" y="5" width="11" height="4" rx="1" />
+      <rect x="7" y="14" width="14" height="4" rx="1" />
+      <path d="M5 9v3a2 2 0 0 0 2 2" />
+    </svg>
+  );
+}
+
 export function PlusIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>

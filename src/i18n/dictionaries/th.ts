@@ -12,6 +12,7 @@ export const th = {
     allProjects: "โปรเจกต์ทั้งหมด",
     myProjects: "โปรเจกต์ของฉัน",
     overview: "ภาพรวม",
+    roadmap: "Roadmap",
     board: "บอร์ด",
     backlog: "Backlog",
     reports: "รายงาน",

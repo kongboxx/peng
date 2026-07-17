@@ -11,6 +11,7 @@ export const en = {
     allProjects: "All projects",
     myProjects: "My projects",
     overview: "Overview",
+    roadmap: "Roadmap",
     board: "Board",
     backlog: "Backlog",
     reports: "Reports",

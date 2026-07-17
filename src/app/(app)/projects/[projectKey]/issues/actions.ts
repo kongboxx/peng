@@ -93,7 +93,8 @@ export async function updateIssueAction(
     assigneeId: str(formData, "assigneeId") ?? null,
     storyPoints: sp !== undefined ? Number(sp) : null,
     labels: parseLabels(formData),
-    // input type=date อยู่ในฟอร์มเสมอ → ว่าง = ผู้ใช้ตั้งใจล้างกำหนดส่ง
+    // input type=date อยู่ในฟอร์มเสมอ → ว่าง = ผู้ใช้ตั้งใจล้างค่า
+    startDate: str(formData, "startDate") ?? null,
     dueDate: str(formData, "dueDate") ?? null,
     version: Number(formData.get("version")),
   };

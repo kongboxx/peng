@@ -51,7 +51,10 @@ export default async function IssueDetailPage({ params }: Props) {
     const id = w.toString();
     return { id, name: nameById.get(id) ?? "ผู้ใช้" };
   });
-  // กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date)
+  // วันเริ่ม/กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date)
+  const startDateStr = issue.startDate
+    ? new Date(issue.startDate).toISOString().slice(0, 10)
+    : undefined;
   const dueDateStr = issue.dueDate
     ? new Date(issue.dueDate).toISOString().slice(0, 10)
     : undefined;
@@ -91,6 +94,7 @@ export default async function IssueDetailPage({ params }: Props) {
         storyPoints={issue.storyPoints}
         assigneeId={issue.assigneeId ? issue.assigneeId.toString() : null}
         labels={issue.labels}
+        startDate={startDateStr}
         dueDate={dueDateStr}
         members={members}
         watchers={watchers}

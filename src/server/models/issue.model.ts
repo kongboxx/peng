@@ -36,6 +36,7 @@ export interface IIssue {
   componentIds: Types.ObjectId[];
   watchers: Types.ObjectId[];
   version: number;
+  startDate?: Date | null;
   dueDate?: Date | null;
   deletedAt?: Date | null;
   createdAt: Date;
@@ -79,6 +80,7 @@ const issueSchema = new Schema<IIssue>(
     componentIds: { type: [Schema.Types.ObjectId], default: [] },
     watchers: { type: [Schema.Types.ObjectId], default: [] },
     version: { type: Number, default: 0 },
+    startDate: { type: Date, default: null },
     dueDate: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
