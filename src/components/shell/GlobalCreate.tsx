@@ -76,6 +76,32 @@ export function GlobalCreate({
     router.refresh();
   }
 
+  // คีย์ลัด "c" เปิด Create modal จากทุกหน้า (สไตล์ Jira)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "c" && e.key !== "C") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (open || projects.length === 0) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        el?.isContentEditable
+      )
+        return;
+      // มี modal/slide-over อื่นเปิดอยู่ → ไม่ซ้อน
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      openModal();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // openModal อ่าน currentKey (จาก pathname) + projects ที่เป็นค่าปัจจุบันของ render นี้
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pathname, projects]);
+
   // ยังไม่มีโปรเจกต์ → ปุ่มพาไปสร้างโปรเจกต์แทน
   if (projects.length === 0) {
     return (

@@ -725,7 +725,7 @@ function Column({
 function KeyboardHelp({ onClose }: { onClose: () => void }) {
   const rows: { keys: string[]; desc: string }[] = [
     { keys: ["/"], desc: "ไปที่ช่องกรองการ์ด" },
-    { keys: ["c"], desc: "สร้างการ์ดใหม่ (คอลัมน์แรก)" },
+    { keys: ["c"], desc: "สร้างงานใหม่" },
     { keys: ["Esc"], desc: "ล้างการเลือก / ตัวกรอง / ปิดหน้าต่าง" },
     { keys: ["?"], desc: "เปิด/ปิด แป้นพิมพ์ลัด" },
   ];
@@ -808,7 +808,6 @@ export default function BoardClient({
   // ── keyboard shortcuts (สไตล์ Jira) ──
   const searchRef = useRef<HTMLInputElement>(null);
   const [showHelp, setShowHelp] = useState(false);
-  const [createSignal, setCreateSignal] = useState(0); // เพิ่มค่าเพื่อสั่งเปิด quick-add คอลัมน์แรก
 
   // ── swimlane + WIP limit (เก็บใน localStorage) ──
   const [swimlane, setSwimlane] = useState<SwimlaneKey>("none");
@@ -1131,10 +1130,6 @@ export default function BoardClient({
         e.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
-      } else if (e.key === "c" || e.key === "C") {
-        if (!canCreateIssue) return;
-        e.preventDefault();
-        setCreateSignal((n) => n + 1);
       } else if (e.key === "?") {
         e.preventDefault();
         setShowHelp((v) => !v);
@@ -1142,7 +1137,7 @@ export default function BoardClient({
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [showHelp, selectedIds, hasFilter, canCreateIssue]);
+  }, [showHelp, selectedIds, hasFilter]);
 
   // เปิด drag หลัง mount เท่านั้น — กัน hydration mismatch จาก aria ของ @dnd-kit (SSR)
   // (ตั้งใจ set state ใน effect เพื่อแยก server/client render — ปิด rule เฉพาะจุด)
@@ -1447,7 +1442,7 @@ export default function BoardClient({
       >
         {swimlane === "none" ? (
           <div className="flex gap-4 overflow-x-auto pb-4">
-            {filteredColumns.map((col, idx) => (
+            {filteredColumns.map((col) => (
               <Column
                 key={col._id}
                 column={col}
@@ -1463,7 +1458,6 @@ export default function BoardClient({
                 selectable={canCreateIssue}
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
-                openQuickAddSignal={idx === 0 ? createSignal : undefined}
               />
             ))}
           </div>
