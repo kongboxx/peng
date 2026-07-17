@@ -14,6 +14,13 @@ import {
   toggleSubtask,
   type SubtaskView,
 } from "@/server/services/subtask.service";
+import {
+  createLink,
+  deleteLink,
+  searchLinkTargets,
+  type IssueLinkView,
+  type LinkTargetOption,
+} from "@/server/services/issue-link.service";
 import { isAppError } from "@/server/errors/AppError";
 import type { FormState } from "@/lib/form";
 
@@ -121,6 +128,73 @@ export async function toggleWatchAction(
   } catch (err) {
     if (isAppError(err)) return { error: err.message };
     console.error("[toggleWatchAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+type LinkResult = { link: IssueLinkView } | { error: string };
+
+/** ค้นหางานปลายทางสำหรับ typeahead ตอนสร้างลิงก์ (ในโปรเจกต์เดียวกัน) */
+export async function searchLinkTargetsAction(
+  projectKey: string,
+  sourceKey: string,
+  query: string,
+): Promise<{ results: LinkTargetOption[] } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    const results = await searchLinkTargets(
+      projectKey,
+      sourceKey,
+      query,
+      userId,
+    );
+    return { results };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[searchLinkTargetsAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+/** สร้างลิงก์ความสัมพันธ์ระหว่างงาน (blocks/relates/duplicates) */
+export async function linkIssueAction(
+  projectKey: string,
+  currentKey: string,
+  relationship: string,
+  otherKey: string,
+): Promise<LinkResult> {
+  const { userId } = await requireUser();
+  try {
+    const link = await createLink(
+      projectKey,
+      currentKey,
+      relationship,
+      otherKey,
+      userId,
+    );
+    revalidatePath(`/projects/${projectKey}/issues/${currentKey}`);
+    return { link };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[linkIssueAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+/** ลบลิงก์ความสัมพันธ์ */
+export async function unlinkIssueAction(
+  projectKey: string,
+  currentKey: string,
+  linkId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    await deleteLink(projectKey, currentKey, linkId, userId);
+    revalidatePath(`/projects/${projectKey}/issues/${currentKey}`);
+    return { ok: true };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[unlinkIssueAction]", err);
     return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
   }
 }

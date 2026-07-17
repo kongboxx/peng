@@ -8,6 +8,7 @@ import {
 } from "@/server/services/project.service";
 import { getIssueForUser } from "@/server/services/issue.service";
 import { listSubtasks } from "@/server/services/subtask.service";
+import { listLinksForIssue } from "@/server/services/issue-link.service";
 import { listCommentsForIssue } from "@/server/services/comment.service";
 import { listActivityViewForIssue } from "@/server/services/activity.service";
 import { can } from "@/server/auth/rbac";
@@ -15,6 +16,7 @@ import { ISSUE_LEVEL } from "@/lib/constants";
 import { resolveLocale } from "@/i18n/request";
 import { EditIssueForm } from "@/components/issue/EditIssueForm";
 import { SubtaskChecklist } from "@/components/issue/SubtaskChecklist";
+import { LinksPanel } from "@/components/issue/LinksPanel";
 import { IssueDiscussion } from "@/components/issue/IssueDiscussion";
 
 interface Props {
@@ -27,10 +29,11 @@ export default async function IssueDetailPage({ params }: Props) {
   const { issue, role } = await getIssueForUser(issueKey, userId);
   const { project } = await getProjectForUser(projectKey, userId);
   const members = await getMemberOptions(project);
-  const [directory, comments, activity, locale] = await Promise.all([
+  const [directory, comments, activity, links, locale] = await Promise.all([
     getMemberDirectory(project),
     listCommentsForIssue(issue.key, userId),
     listActivityViewForIssue(issue._id, 100),
+    listLinksForIssue(issue, project),
     resolveLocale(),
   ]);
 
@@ -104,6 +107,12 @@ export default async function IssueDetailPage({ params }: Props) {
             canToggle={can(role, "issue:transition")}
           />
         )}
+        <LinksPanel
+          projectKey={project.key}
+          currentKey={issue.key}
+          initialLinks={links}
+          canEdit={canEdit}
+        />
         <IssueDiscussion
           issueKey={issue.key}
           currentUserId={userId}

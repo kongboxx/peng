@@ -26,3 +26,53 @@ export const SUMMARY_MAX = 255;
 /** อีโมจิ reaction ที่อนุญาตบนคอมเมนต์ (จำกัดชุด กัน abuse) */
 export const REACTION_EMOJIS = ["👍", "❤️", "🎉", "🚀", "👀", "😄"] as const;
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+
+/**
+ * ชนิดความสัมพันธ์ระหว่างงาน (issue link) — เก็บทิศทางเดียว (source→target)
+ * แล้วแสดง label ตามฝั่งที่กำลังดู (outward = ฝั่ง source, inward = ฝั่ง target).
+ */
+export const LINK_TYPES = {
+  blocks: { outward: "บล็อก", inward: "ถูกบล็อกโดย" },
+  relates: { outward: "เกี่ยวข้องกับ", inward: "เกี่ยวข้องกับ" },
+  duplicates: { outward: "ซ้ำกับ", inward: "ถูกซ้ำโดย" },
+} as const;
+export type LinkType = keyof typeof LINK_TYPES;
+export const LINK_TYPE_KEYS = Object.keys(LINK_TYPES) as LinkType[];
+
+/**
+ * ตัวเลือกความสัมพันธ์สำหรับ dropdown ตอนสร้างลิงก์ (มุมมองจากงานปัจจุบัน).
+ * fromSource=false = งานปัจจุบันเป็น target (สลับทิศ source/target ตอนบันทึก).
+ */
+export const LINK_RELATIONSHIPS = [
+  { value: "blocks", label: "บล็อก", type: "blocks", fromSource: true },
+  {
+    value: "blocked-by",
+    label: "ถูกบล็อกโดย",
+    type: "blocks",
+    fromSource: false,
+  },
+  {
+    value: "relates",
+    label: "เกี่ยวข้องกับ",
+    type: "relates",
+    fromSource: true,
+  },
+  {
+    value: "duplicates",
+    label: "ซ้ำกับ",
+    type: "duplicates",
+    fromSource: true,
+  },
+  {
+    value: "duplicated-by",
+    label: "ถูกซ้ำโดย",
+    type: "duplicates",
+    fromSource: false,
+  },
+] as const satisfies readonly {
+  value: string;
+  label: string;
+  type: LinkType;
+  fromSource: boolean;
+}[];
+export type LinkRelationship = (typeof LINK_RELATIONSHIPS)[number]["value"];
