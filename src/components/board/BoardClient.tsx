@@ -15,10 +15,12 @@ import {
 } from "@dnd-kit/core";
 
 import { SavedFilters } from "./SavedFilters";
+import { BulkActionBar, type BulkChanges } from "./BulkActionBar";
 import type {
   BoardFilterCriteria,
   SavedFilterView,
 } from "@/server/services/saved-filter.service";
+import type { BulkPatch } from "@/server/services/bulk.service";
 
 export interface BoardCard {
   _id: string;
@@ -205,6 +207,19 @@ function LabelChip({ label }: { label: string }) {
   );
 }
 
+/** ปรับค่าการ์ดตาม bulk changes (optimistic ก่อน server ตอบ) */
+function applyChangeToCard(card: BoardCard, changes: BulkChanges): BoardCard {
+  const next = { ...card };
+  if (changes.assigneeId !== undefined) next.assigneeId = changes.assigneeId;
+  if (changes.priority !== undefined) next.priority = changes.priority;
+  if (changes.addLabels?.length) {
+    const set = new Set(next.labels);
+    for (const l of changes.addLabels) set.add(l);
+    next.labels = [...set];
+  }
+  return next;
+}
+
 function Card({
   card,
   icon,
@@ -212,6 +227,9 @@ function Card({
   assigneeName,
   draggable,
   projectKey,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
 }: {
   card: BoardCard;
   icon?: string;
@@ -219,6 +237,9 @@ function Card({
   assigneeName?: string;
   draggable: boolean;
   projectKey: string;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: card._id,
@@ -231,11 +252,25 @@ function Card({
       ref={setNodeRef}
       data-testid="board-card"
       data-key={card.key}
-      className={`flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
-        draggable ? "cursor-grab active:cursor-grabbing" : ""
-      } ${isDragging ? "opacity-40" : ""}`}
+      className={`group relative flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
+        selected ? "border-accent ring-1 ring-accent" : "border-border"
+      } ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${
+        isDragging ? "opacity-40" : ""
+      }`}
       {...(draggable ? { ...listeners, ...attributes } : {})}
     >
+      {selectable && (
+        <input
+          type="checkbox"
+          checked={selected}
+          aria-label={`เลือกการ์ด ${card.key}`}
+          onChange={() => onToggleSelect?.(card._id)}
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`absolute right-2 top-2 h-4 w-4 cursor-pointer accent-accent transition-opacity ${
+            selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+          }`}
+        />
+      )}
       {card.labels.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {card.labels.map((l) => (
@@ -374,6 +409,9 @@ function Column({
   canCreateIssue,
   projectKey,
   onCreate,
+  selectable,
+  selectedIds,
+  onToggleSelect,
 }: {
   column: BoardColumn;
   typeIcons: Record<string, string>;
@@ -382,6 +420,9 @@ function Column({
   canCreateIssue: boolean;
   projectKey: string;
   onCreate: (column: BoardColumn, summary: string) => Promise<boolean>;
+  selectable: boolean;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: column._id,
@@ -415,6 +456,9 @@ function Column({
             assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
             draggable={canTransition}
             projectKey={projectKey}
+            selectable={selectable}
+            selected={selectedIds.has(c._id)}
+            onToggleSelect={onToggleSelect}
           />
         ))}
         {column.cards.length === 0 && (
@@ -442,6 +486,31 @@ export default function BoardClient({
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // ── multi-select + bulk edit ── เลือกได้เมื่อมีสิทธิ์ issue:write (เท่ากับ canCreateIssue)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const members = useMemo(
+    () =>
+      Object.entries(memberNames)
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [memberNames],
+  );
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
 
   // ── filter state (C-filter) — กรองการ์ดฝั่ง client จากที่โหลดมาแล้ว ──
   const [text, setText] = useState("");
@@ -562,6 +631,64 @@ export default function BoardClient({
     setFType(new Set(c.type));
     setFLabel(new Set(c.label));
     setFPriority(new Set(c.priority));
+  }
+
+  // ── bulk edit: apply changes กับทุกงานที่เลือก (optimistic + revert on fail) ──
+  async function applyBulk(changes: BulkChanges) {
+    if (bulkBusy || selectedIds.size === 0) return;
+    const keys = allCards
+      .filter((c) => selectedIds.has(c._id))
+      .map((c) => c.key);
+    if (keys.length === 0) return;
+
+    const snapshot = columns;
+    setError(null);
+    setBulkBusy(true);
+    setColumns((cols) =>
+      cols.map((col) => ({
+        ...col,
+        cards: col.cards.map((card) =>
+          selectedIds.has(card._id) ? applyChangeToCard(card, changes) : card,
+        ),
+      })),
+    );
+
+    try {
+      const res = await fetch(`/api/projects/${projectKey}/issues/bulk`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ issueKeys: keys, changes }),
+      });
+      if (!res.ok) {
+        const b = await res.json().catch(() => null);
+        throw new Error(b?.error?.message ?? "แก้ไขหลายงานไม่สำเร็จ");
+      }
+      const { patches } = (await res.json()) as { patches: BulkPatch[] };
+      const byKey = new Map(patches.map((p) => [p.key, p]));
+      // sync ค่าจริง + version จาก server (กัน optimistic-lock ตอนลากครั้งถัดไป)
+      setColumns((cols) =>
+        cols.map((col) => ({
+          ...col,
+          cards: col.cards.map((card) => {
+            const p = byKey.get(card.key);
+            return p
+              ? {
+                  ...card,
+                  assigneeId: p.assigneeId,
+                  priority: p.priority,
+                  labels: p.labels,
+                  version: p.version,
+                }
+              : card;
+          }),
+        })),
+      );
+    } catch (err) {
+      setColumns(snapshot);
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
+    } finally {
+      setBulkBusy(false);
+    }
   }
   // เปิด drag หลัง mount เท่านั้น — กัน hydration mismatch จาก aria ของ @dnd-kit (SSR)
   // (ตั้งใจ set state ใน effect เพื่อแยก server/client render — ปิด rule เฉพาะจุด)
@@ -821,6 +948,16 @@ export default function BoardClient({
         </div>
       </div>
 
+      {canCreateIssue && selectedIds.size > 0 && (
+        <BulkActionBar
+          count={selectedIds.size}
+          members={members}
+          busy={bulkBusy}
+          onApply={applyBulk}
+          onClear={clearSelection}
+        />
+      )}
+
       <DndContext
         id="peng-board-dnd"
         sensors={sensors}
@@ -838,6 +975,9 @@ export default function BoardClient({
               canCreateIssue={canCreateIssue}
               projectKey={projectKey}
               onCreate={createInColumn}
+              selectable={canCreateIssue}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
             />
           ))}
         </div>
