@@ -317,8 +317,10 @@ function Card({
 
 function QuickAdd({
   onCreate,
+  openSignal,
 }: {
   onCreate: (summary: string) => Promise<boolean>;
+  openSignal?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -328,6 +330,12 @@ function QuickAdd({
   useEffect(() => {
     if (open) ref.current?.focus();
   }, [open]);
+
+  // เปิดจากแป้นพิมพ์ลัด (c) — openSignal เพิ่มค่าทุกครั้งที่กด, ค่าเริ่ม 0 ไม่เปิดเอง
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (openSignal) setOpen(true);
+  }, [openSignal]);
 
   async function submit() {
     const text = draft.trim();
@@ -412,6 +420,7 @@ function Column({
   selectable,
   selectedIds,
   onToggleSelect,
+  openQuickAddSignal,
 }: {
   column: BoardColumn;
   typeIcons: Record<string, string>;
@@ -423,6 +432,7 @@ function Column({
   selectable: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
+  openQuickAddSignal?: number;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: column._id,
@@ -465,8 +475,68 @@ function Column({
           <p className="px-1 py-3 text-center text-xs text-muted/70">ว่าง</p>
         )}
         {canCreateIssue && (
-          <QuickAdd onCreate={(summary) => onCreate(column, summary)} />
+          <QuickAdd
+            onCreate={(summary) => onCreate(column, summary)}
+            openSignal={openQuickAddSignal}
+          />
         )}
+      </div>
+    </div>
+  );
+}
+
+/** overlay รายการแป้นพิมพ์ลัด (เปิดด้วย ? สไตล์ Jira) */
+function KeyboardHelp({ onClose }: { onClose: () => void }) {
+  const rows: { keys: string[]; desc: string }[] = [
+    { keys: ["/"], desc: "ไปที่ช่องกรองการ์ด" },
+    { keys: ["c"], desc: "สร้างการ์ดใหม่ (คอลัมน์แรก)" },
+    { keys: ["Esc"], desc: "ล้างการเลือก / ตัวกรอง / ปิดหน้าต่าง" },
+    { keys: ["?"], desc: "เปิด/ปิด แป้นพิมพ์ลัด" },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="แป้นพิมพ์ลัด"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-xl border border-border bg-background p-5 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">แป้นพิมพ์ลัด</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิด"
+            className="rounded-md px-1.5 text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+          >
+            ✕
+          </button>
+        </div>
+        <ul className="flex flex-col gap-2.5">
+          {rows.map((r) => (
+            <li
+              key={r.desc}
+              className="flex items-center justify-between gap-4 text-sm"
+            >
+              <span className="text-muted">{r.desc}</span>
+              <span className="flex gap-1">
+                {r.keys.map((k) => (
+                  <kbd
+                    key={k}
+                    className="min-w-6 rounded-md border border-border bg-surface px-1.5 py-0.5 text-center font-mono text-xs text-foreground shadow-sm"
+                  >
+                    {k}
+                  </kbd>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -490,6 +560,11 @@ export default function BoardClient({
   // ── multi-select + bulk edit ── เลือกได้เมื่อมีสิทธิ์ issue:write (เท่ากับ canCreateIssue)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+
+  // ── keyboard shortcuts (สไตล์ Jira) ──
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [createSignal, setCreateSignal] = useState(0); // เพิ่มค่าเพื่อสั่งเปิด quick-add คอลัมน์แรก
 
   const members = useMemo(
     () =>
@@ -690,6 +765,44 @@ export default function BoardClient({
       setBulkBusy(false);
     }
   }
+  // ── global keydown: แป้นพิมพ์ลัด ── ไม่ยิงระหว่างพิมพ์ในช่อง input/textarea (ยกเว้น Esc)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.isContentEditable);
+
+      if (e.key === "Escape") {
+        if (showHelp) setShowHelp(false);
+        else if (typing) el?.blur();
+        else if (selectedIds.size > 0) clearSelection();
+        else if (hasFilter) clearFilters();
+        return;
+      }
+
+      if (typing) return; // คีย์อื่นไม่ทำงานระหว่างพิมพ์
+
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      } else if (e.key === "c" || e.key === "C") {
+        if (!canCreateIssue) return;
+        e.preventDefault();
+        setCreateSignal((n) => n + 1);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShowHelp((v) => !v);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showHelp, selectedIds, hasFilter, canCreateIssue]);
+
   // เปิด drag หลัง mount เท่านั้น — กัน hydration mismatch จาก aria ของ @dnd-kit (SSR)
   // (ตั้งใจ set state ใน effect เพื่อแยก server/client render — ปิด rule เฉพาะจุด)
   const [mounted, setMounted] = useState(false);
@@ -869,10 +982,11 @@ export default function BoardClient({
             <path d="m21 21-4.3-4.3" strokeLinecap="round" />
           </svg>
           <input
+            ref={searchRef}
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="กรองการ์ดในบอร์ด…"
+            placeholder="กรองการ์ดในบอร์ด… (กด /)"
             aria-label="กรองการ์ดในบอร์ด"
             className="w-56 rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm outline-none transition-colors focus:border-accent"
           />
@@ -937,7 +1051,7 @@ export default function BoardClient({
           </button>
         )}
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
           <SavedFilters
             projectKey={projectKey}
             initial={savedFilters}
@@ -945,6 +1059,15 @@ export default function BoardClient({
             hasActiveFilter={hasFilter}
             onApply={applyCriteria}
           />
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            title="แป้นพิมพ์ลัด (?)"
+            aria-label="แป้นพิมพ์ลัด"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-sm font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+          >
+            ?
+          </button>
         </div>
       </div>
 
@@ -965,7 +1088,7 @@ export default function BoardClient({
         onDragEnd={onDragEnd}
       >
         <div className="flex gap-4 overflow-x-auto pb-4">
-          {filteredColumns.map((col) => (
+          {filteredColumns.map((col, idx) => (
             <Column
               key={col._id}
               column={col}
@@ -978,6 +1101,7 @@ export default function BoardClient({
               selectable={canCreateIssue}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
+              openQuickAddSignal={idx === 0 ? createSignal : undefined}
             />
           ))}
         </div>
@@ -998,6 +1122,8 @@ export default function BoardClient({
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {showHelp && <KeyboardHelp onClose={() => setShowHelp(false)} />}
     </div>
   );
 }
