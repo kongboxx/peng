@@ -35,3 +35,8 @@ export {
   type INotification,
   type NotificationType,
 } from "./notification.model";
+export {
+  SavedFilter,
+  type ISavedFilter,
+  type ISavedFilterCriteria,
+} from "./saved-filter.model";

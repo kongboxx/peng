@@ -7,6 +7,7 @@ import {
 } from "@/server/services/project.service";
 import { ISSUE_LEVEL } from "@/lib/constants";
 import { getBoardForProject } from "@/server/services/board.service";
+import { listSavedFilters } from "@/server/services/saved-filter.service";
 import { can } from "@/server/auth/rbac";
 import BoardClient from "@/components/board/BoardClient";
 
@@ -20,6 +21,7 @@ export default async function BoardPage({ params }: Props) {
   const { project, role } = await getProjectForUser(projectKey, userId);
   const board = await getBoardForProject(projectKey, userId);
   const directory = await getMemberDirectory(project);
+  const savedFilters = await listSavedFilters(projectKey, userId);
 
   const typeIcons: Record<string, string> = {};
   const typeNames: Record<string, string> = {};
@@ -82,6 +84,7 @@ export default async function BoardPage({ params }: Props) {
         canTransition={canTransition}
         canCreateIssue={canCreateIssue}
         defaultTypeId={defaultTypeId}
+        savedFilters={savedFilters}
       />
     </div>
   );

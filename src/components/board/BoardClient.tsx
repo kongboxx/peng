@@ -14,6 +14,12 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 
+import { SavedFilters } from "./SavedFilters";
+import type {
+  BoardFilterCriteria,
+  SavedFilterView,
+} from "@/server/services/saved-filter.service";
+
 export interface BoardCard {
   _id: string;
   key: string;
@@ -45,6 +51,7 @@ interface Props {
   canTransition: boolean;
   canCreateIssue: boolean;
   defaultTypeId: string;
+  savedFilters: SavedFilterView[];
 }
 
 const PRIORITY_COLOR: Record<string, string> = {
@@ -430,6 +437,7 @@ export default function BoardClient({
   canTransition,
   canCreateIssue,
   defaultTypeId,
+  savedFilters,
 }: Props) {
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
@@ -536,6 +544,24 @@ export default function BoardClient({
     setFType(new Set());
     setFLabel(new Set());
     setFPriority(new Set());
+  }
+
+  // เงื่อนไขปัจจุบัน → ใช้ตอนบันทึกเป็น saved filter
+  const currentCriteria: BoardFilterCriteria = {
+    text: text.trim(),
+    assignee: [...fAssignee],
+    type: [...fType],
+    label: [...fLabel],
+    priority: [...fPriority],
+  };
+
+  // ใช้ saved filter → เซ็ต state ทั้งหมดตามที่บันทึกไว้
+  function applyCriteria(c: BoardFilterCriteria) {
+    setText(c.text);
+    setFAssignee(new Set(c.assignee));
+    setFType(new Set(c.type));
+    setFLabel(new Set(c.label));
+    setFPriority(new Set(c.priority));
   }
   // เปิด drag หลัง mount เท่านั้น — กัน hydration mismatch จาก aria ของ @dnd-kit (SSR)
   // (ตั้งใจ set state ใน effect เพื่อแยก server/client render — ปิด rule เฉพาะจุด)
@@ -783,6 +809,16 @@ export default function BoardClient({
             ล้างตัวกรอง
           </button>
         )}
+
+        <div className="ml-auto">
+          <SavedFilters
+            projectKey={projectKey}
+            initial={savedFilters}
+            current={currentCriteria}
+            hasActiveFilter={hasFilter}
+            onApply={applyCriteria}
+          />
+        </div>
       </div>
 
       <DndContext
