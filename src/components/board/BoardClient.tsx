@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -40,6 +40,7 @@ interface Props {
   projectKey: string;
   columns: BoardColumn[];
   typeIcons: Record<string, string>;
+  typeNames: Record<string, string>;
   memberNames: Record<string, string>;
   canTransition: boolean;
   canCreateIssue: boolean;
@@ -53,6 +54,92 @@ const PRIORITY_COLOR: Record<string, string> = {
   Low: "bg-sky-500",
   Lowest: "bg-slate-400",
 };
+
+const PRIORITY_ORDER = ["Highest", "High", "Medium", "Low", "Lowest"];
+
+const UNASSIGNED = "__unassigned__";
+
+interface FilterOption {
+  value: string;
+  label: string;
+  icon?: string;
+}
+
+/** dropdown กรองแบบเลือกได้หลายค่า (Type / Label / Priority) */
+function FilterDropdown({
+  label,
+  options,
+  selected,
+  onToggle,
+}: {
+  label: string;
+  options: FilterOption[];
+  selected: Set<string>;
+  onToggle: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  if (options.length === 0) return null;
+  const count = selected.size;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors ${
+          count > 0
+            ? "border-accent bg-accent-soft text-accent"
+            : "border-border bg-background hover:bg-surface-hover"
+        }`}
+      >
+        {label}
+        {count > 0 && (
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">
+            {count}
+          </span>
+        )}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className="h-3.5 w-3.5 text-muted"
+        >
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 max-h-72 w-52 overflow-y-auto rounded-lg border border-border bg-background py-1 shadow-lg">
+          {options.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-surface-hover"
+            >
+              <input
+                type="checkbox"
+                checked={selected.has(o.value)}
+                onChange={() => onToggle(o.value)}
+                className="accent-accent"
+              />
+              {o.icon && <span>{o.icon}</span>}
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // สีวนสำหรับ avatar / label — เลือกจาก hash ของสตริง ให้คงที่ต่อคน/ป้าย
 const AVATAR_COLORS = [
@@ -338,6 +425,7 @@ export default function BoardClient({
   projectKey,
   columns: initialColumns,
   typeIcons,
+  typeNames,
   memberNames,
   canTransition,
   canCreateIssue,
@@ -346,6 +434,109 @@ export default function BoardClient({
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // ── filter state (C-filter) — กรองการ์ดฝั่ง client จากที่โหลดมาแล้ว ──
+  const [text, setText] = useState("");
+  const [fAssignee, setFAssignee] = useState<Set<string>>(new Set());
+  const [fType, setFType] = useState<Set<string>>(new Set());
+  const [fLabel, setFLabel] = useState<Set<string>>(new Set());
+  const [fPriority, setFPriority] = useState<Set<string>>(new Set());
+
+  const allCards = useMemo(() => columns.flatMap((c) => c.cards), [columns]);
+
+  // ตัวเลือกกรอง — เอาเฉพาะค่าที่ปรากฏบนบอร์ดจริง
+  const assigneeOptions = useMemo<FilterOption[]>(() => {
+    const ids = new Set<string>();
+    let hasUnassigned = false;
+    for (const c of allCards) {
+      if (c.assigneeId) ids.add(c.assigneeId);
+      else hasUnassigned = true;
+    }
+    const opts: FilterOption[] = [...ids].map((id) => ({
+      value: id,
+      label: memberNames[id] ?? id,
+    }));
+    opts.sort((a, b) => a.label.localeCompare(b.label));
+    if (hasUnassigned)
+      opts.push({ value: UNASSIGNED, label: "ไม่มีผู้รับผิดชอบ" });
+    return opts;
+  }, [allCards, memberNames]);
+
+  const typeOptions = useMemo<FilterOption[]>(() => {
+    const ids = new Set(allCards.map((c) => c.typeId));
+    return [...ids].map((id) => ({
+      value: id,
+      label: typeNames[id] ?? id,
+      icon: typeIcons[id],
+    }));
+  }, [allCards, typeIcons, typeNames]);
+
+  const labelOptions = useMemo<FilterOption[]>(() => {
+    const labels = new Set<string>();
+    for (const c of allCards) for (const l of c.labels) labels.add(l);
+    return [...labels]
+      .sort((a, b) => a.localeCompare(b))
+      .map((l) => ({ value: l, label: l }));
+  }, [allCards]);
+
+  const priorityOptions = useMemo<FilterOption[]>(() => {
+    const present = new Set(allCards.map((c) => c.priority));
+    return PRIORITY_ORDER.filter((p) => present.has(p)).map((p) => ({
+      value: p,
+      label: p,
+    }));
+  }, [allCards]);
+
+  const activeCount =
+    fAssignee.size + fType.size + fLabel.size + fPriority.size;
+  const hasFilter = activeCount > 0 || text.trim().length > 0;
+
+  function matches(card: BoardCard): boolean {
+    const q = text.trim().toLowerCase();
+    if (
+      q &&
+      !card.summary.toLowerCase().includes(q) &&
+      !card.key.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    if (fAssignee.size > 0) {
+      const key = card.assigneeId ?? UNASSIGNED;
+      if (!fAssignee.has(key)) return false;
+    }
+    if (fType.size > 0 && !fType.has(card.typeId)) return false;
+    if (fPriority.size > 0 && !fPriority.has(card.priority)) return false;
+    if (fLabel.size > 0 && !card.labels.some((l) => fLabel.has(l))) {
+      return false;
+    }
+    return true;
+  }
+
+  const filteredColumns = useMemo(
+    () => columns.map((c) => ({ ...c, cards: c.cards.filter(matches) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [columns, text, fAssignee, fType, fLabel, fPriority],
+  );
+
+  function toggle(
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    value: string,
+  ) {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      return next;
+    });
+  }
+
+  function clearFilters() {
+    setText("");
+    setFAssignee(new Set());
+    setFType(new Set());
+    setFLabel(new Set());
+    setFPriority(new Set());
+  }
   // เปิด drag หลัง mount เท่านั้น — กัน hydration mismatch จาก aria ของ @dnd-kit (SSR)
   // (ตั้งใจ set state ใน effect เพื่อแยก server/client render — ปิด rule เฉพาะจุด)
   const [mounted, setMounted] = useState(false);
@@ -510,6 +701,90 @@ export default function BoardClient({
           {error}
         </div>
       )}
+
+      {/* ── แถบกรอง (C-filter) ── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m21 21-4.3-4.3" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="กรองการ์ดในบอร์ด…"
+            aria-label="กรองการ์ดในบอร์ด"
+            className="w-56 rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm outline-none transition-colors focus:border-accent"
+          />
+        </div>
+
+        {assigneeOptions.length > 0 && (
+          <div className="flex items-center gap-1">
+            {assigneeOptions.map((o) => {
+              const on = fAssignee.has(o.value);
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  title={o.label}
+                  aria-pressed={on}
+                  onClick={() => toggle(setFAssignee, o.value)}
+                  className={`rounded-full transition-all ${
+                    on
+                      ? "ring-2 ring-accent ring-offset-1 ring-offset-background"
+                      : "opacity-80 hover:opacity-100"
+                  }`}
+                >
+                  {o.value === UNASSIGNED ? (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-muted text-[10px] text-muted">
+                      ?
+                    </span>
+                  ) : (
+                    <Avatar id={o.value} name={o.label} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <FilterDropdown
+          label="ประเภท"
+          options={typeOptions}
+          selected={fType}
+          onToggle={(v) => toggle(setFType, v)}
+        />
+        <FilterDropdown
+          label="ป้าย"
+          options={labelOptions}
+          selected={fLabel}
+          onToggle={(v) => toggle(setFLabel, v)}
+        />
+        <FilterDropdown
+          label="ความสำคัญ"
+          options={priorityOptions}
+          selected={fPriority}
+          onToggle={(v) => toggle(setFPriority, v)}
+        />
+
+        {hasFilter && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="rounded-md px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+          >
+            ล้างตัวกรอง
+          </button>
+        )}
+      </div>
+
       <DndContext
         id="peng-board-dnd"
         sensors={sensors}
@@ -517,7 +792,7 @@ export default function BoardClient({
         onDragEnd={onDragEnd}
       >
         <div className="flex gap-4 overflow-x-auto pb-4">
-          {columns.map((col) => (
+          {filteredColumns.map((col) => (
             <Column
               key={col._id}
               column={col}

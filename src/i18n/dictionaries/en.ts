@@ -23,6 +23,13 @@ export const en = {
     markAll: "Mark all read",
     aria: "Notifications",
   },
+  search: {
+    placeholder: "Search issues…",
+    aria: "Search issues",
+    empty: "No issues match your search",
+    hint: "Type to search by key or summary",
+    searching: "Searching…",
+  },
   common: {
     loading: "Loading...",
     save: "Save",

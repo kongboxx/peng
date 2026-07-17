@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { logoutAction } from "@/app/(auth)/actions";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/th";
@@ -193,7 +194,10 @@ export function AppShell({
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b border-border px-6">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-6">
+          <div className="flex flex-1 justify-start">
+            <GlobalSearch dict={dict.search} />
+          </div>
           <LocaleSwitcher current={locale} />
           <NotificationBell locale={locale} dict={dict.notifications} />
           <span className="hidden text-sm text-muted sm:inline">

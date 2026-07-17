@@ -22,8 +22,10 @@ export default async function BoardPage({ params }: Props) {
   const directory = await getMemberDirectory(project);
 
   const typeIcons: Record<string, string> = {};
+  const typeNames: Record<string, string> = {};
   for (const t of project.issueTypes) {
     typeIcons[t._id.toString()] = t.icon ?? "•";
+    typeNames[t._id.toString()] = t.name;
   }
   const memberNames: Record<string, string> = {};
   for (const m of directory) memberNames[m.id] = m.name;
@@ -75,6 +77,7 @@ export default async function BoardPage({ params }: Props) {
         projectKey={project.key}
         columns={board.columns}
         typeIcons={typeIcons}
+        typeNames={typeNames}
         memberNames={memberNames}
         canTransition={canTransition}
         canCreateIssue={canCreateIssue}
