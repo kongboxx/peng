@@ -23,6 +23,7 @@ import { getProjectForUser } from "./project.service";
 import { checkHierarchy } from "./hierarchy";
 import { recordActivity } from "./activity.service";
 import { rankForAppend } from "./rank.service";
+import { validateCustomFields, formatCustomFieldValue } from "./custom-fields";
 
 /** ออก issue key แบบ atomic (BR-001) — กันชนแม้ concurrent create */
 export async function nextIssueKey(projectKey: string): Promise<string> {
@@ -130,6 +131,12 @@ export async function createIssue(
   await validateHierarchy(project, data.typeId, data.parentId);
   assertAssigneeIsMember(project, data.assigneeId);
 
+  const customFields = validateCustomFields(
+    project.customFields ?? [],
+    data.customFields,
+    { partial: false },
+  );
+
   const status = initialStatus(project);
   const key = await nextIssueKey(project.key);
 
@@ -154,6 +161,7 @@ export async function createIssue(
     parentId: data.parentId ? new Types.ObjectId(data.parentId) : null,
     storyPoints: data.storyPoints ?? null,
     labels: data.labels ?? [],
+    customFields,
     rank,
     version: 0,
   });
@@ -266,7 +274,7 @@ export async function updateIssue(
   }
   assertAssigneeIsMember(project, data.assigneeId);
 
-  const { version, ...rest } = data;
+  const { version, customFields: rawCustomFields, ...rest } = data;
   // sanitize rich-text ก่อนเก็บ (กัน XSS จาก client ที่ยิง HTML ตรง ๆ)
   if (rest.description !== undefined) {
     rest.description = sanitizeRichText(rest.description);
@@ -278,6 +286,19 @@ export async function updateIssue(
       $set[k] = v === null ? null : new Types.ObjectId(v as string);
     } else {
       $set[k] = v;
+    }
+  }
+
+  // custom fields — validate + เขียนแบบ dotted path เพื่อไม่ทับทั้ง bag
+  let normalizedCF: Record<string, unknown> | null = null;
+  if (rawCustomFields !== undefined) {
+    normalizedCF = validateCustomFields(
+      project.customFields ?? [],
+      rawCustomFields,
+      { partial: true },
+    );
+    for (const [k, v] of Object.entries(normalizedCF)) {
+      $set[`customFields.${k}`] = v;
     }
   }
 
@@ -297,6 +318,7 @@ export async function updateIssue(
   const asStr = (v: unknown) =>
     v === null || v === undefined ? null : String(v);
   for (const [field, value] of Object.entries($set)) {
+    if (field.startsWith("customFields.")) continue; // จัดการแยกด้านล่าง
     const before = asStr(
       (current as unknown as Record<string, unknown>)[field],
     );
@@ -311,6 +333,32 @@ export async function updateIssue(
       from: before,
       to: after,
     }).catch((err) => console.error("[updateIssue] activity log failed", err));
+  }
+
+  // activity ต่อ custom field ที่เปลี่ยน — ใช้ชื่อฟิลด์ + label ที่อ่านง่าย
+  if (normalizedCF) {
+    const defById = new Map(
+      (project.customFields ?? []).map((d) => [d._id.toString(), d]),
+    );
+    const prev = (current.customFields ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(normalizedCF)) {
+      const def = defById.get(k);
+      if (!def) continue;
+      const before = formatCustomFieldValue(def, prev[k]);
+      const after = formatCustomFieldValue(def, v);
+      if (before === after) continue;
+      await recordActivity({
+        issueId: current._id,
+        projectId: project._id,
+        actorId: userId,
+        action: "updated",
+        field: def.name,
+        from: before,
+        to: after,
+      }).catch((err) =>
+        console.error("[updateIssue] cf activity log failed", err),
+      );
+    }
   }
 
   const updated = await Issue.findById(current._id).lean<IIssue>();

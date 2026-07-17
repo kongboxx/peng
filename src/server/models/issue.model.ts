@@ -38,6 +38,7 @@ export interface IIssue {
   version: number;
   startDate?: Date | null;
   dueDate?: Date | null;
+  customFields?: Record<string, unknown>;
   deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -82,6 +83,7 @@ const issueSchema = new Schema<IIssue>(
     version: { type: Number, default: 0 },
     startDate: { type: Date, default: null },
     dueDate: { type: Date, default: null },
+    customFields: { type: Schema.Types.Mixed, default: {} },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },

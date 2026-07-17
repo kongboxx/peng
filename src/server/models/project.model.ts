@@ -1,7 +1,12 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
 
 import { PROJECT_ROLES, type ProjectRole } from "@/server/auth/rbac";
-import { STATUS_CATEGORIES, type StatusCategory } from "@/lib/constants";
+import {
+  STATUS_CATEGORIES,
+  CUSTOM_FIELD_TYPES,
+  type StatusCategory,
+  type CustomFieldType,
+} from "@/lib/constants";
 
 /** ===== embedded sub-documents ===== */
 export interface IStatus {
@@ -44,6 +49,20 @@ export interface IVersion {
   releaseDate?: Date;
 }
 
+export interface ICustomFieldOption {
+  _id: Types.ObjectId;
+  label: string;
+}
+
+export interface ICustomFieldDef {
+  _id: Types.ObjectId;
+  name: string;
+  type: CustomFieldType;
+  required: boolean;
+  options: ICustomFieldOption[];
+  order: number;
+}
+
 export interface IProjectMember {
   userId: Types.ObjectId;
   role: ProjectRole;
@@ -62,6 +81,7 @@ export interface IProject {
   labels: string[];
   workflow: IWorkflow;
   issueTypes: IIssueType[];
+  customFields: ICustomFieldDef[];
   deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -97,6 +117,18 @@ const versionSchema = new Schema<IVersion>({
   releaseDate: { type: Date },
 });
 
+const customFieldOptionSchema = new Schema<ICustomFieldOption>({
+  label: { type: String, required: true, trim: true },
+});
+
+const customFieldDefSchema = new Schema<ICustomFieldDef>({
+  name: { type: String, required: true, trim: true },
+  type: { type: String, enum: CUSTOM_FIELD_TYPES, required: true },
+  required: { type: Boolean, default: false },
+  options: { type: [customFieldOptionSchema], default: [] },
+  order: { type: Number, required: true },
+});
+
 const memberSchema = new Schema<IProjectMember>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -127,6 +159,7 @@ const projectSchema = new Schema<IProject>(
       transitions: { type: [transitionSchema], default: [] },
     },
     issueTypes: { type: [issueTypeSchema], default: [] },
+    customFields: { type: [customFieldDefSchema], default: [] },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
