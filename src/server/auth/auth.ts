@@ -14,7 +14,7 @@ import { loginSchema } from "@/server/validation/auth.schema";
  * + Credentials provider (email/password ผ่าน bcrypt, query DB).
  * session=jwt บังคับ เพราะ Credentials ใช้ database session ไม่ได้.
  */
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
   adapter: MongoDBAdapter(clientPromise, {
     databaseName: process.env.MONGODB_DB ?? "peng",

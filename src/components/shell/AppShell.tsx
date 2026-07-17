@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { logoutAction } from "@/app/(auth)/actions";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { Avatar } from "@/components/ui/Avatar";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/th";
 import {
@@ -29,10 +30,87 @@ interface ProjectLink {
 
 interface Props {
   projects: ProjectLink[];
+  userId: string;
+  userName: string;
   userEmail: string;
+  userImage: string | null;
   locale: Locale;
   dict: Dictionary;
   children: ReactNode;
+}
+
+/** เมนูผู้ใช้มุมขวาบน — avatar + dropdown (โปรไฟล์ / ออกจากระบบ) */
+function UserMenu({
+  userId,
+  userName,
+  userEmail,
+  userImage,
+  dict,
+}: {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userImage: string | null;
+  dict: Dictionary;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  const display = userName || userEmail;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={dict.nav.profile}
+        className="flex items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-surface-hover"
+      >
+        <Avatar id={userId} name={display} image={userImage} size="md" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-lg border border-border bg-background py-1 shadow-lg"
+        >
+          <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
+            <Avatar id={userId} name={display} image={userImage} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{display}</p>
+              <p className="truncate text-xs text-muted">{userEmail}</p>
+            </div>
+          </div>
+          <Link
+            href="/profile"
+            onClick={() => setOpen(false)}
+            role="menuitem"
+            className="block px-3 py-2 text-sm transition-colors hover:bg-surface-hover"
+          >
+            {dict.nav.profile}
+          </Link>
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              role="menuitem"
+              className="w-full px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-surface-hover"
+            >
+              {dict.nav.logout}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function NavItem({
@@ -73,7 +151,10 @@ function ProjectBadge({ pkey }: { pkey: string }) {
 
 export function AppShell({
   projects,
+  userId,
+  userName,
   userEmail,
+  userImage,
   locale,
   dict,
   children,
@@ -220,17 +301,13 @@ export function AppShell({
           <ThemeToggle />
           <LocaleSwitcher current={locale} />
           <NotificationBell locale={locale} dict={dict.notifications} />
-          <span className="hidden text-sm text-muted sm:inline">
-            {userEmail}
-          </span>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover"
-            >
-              {dict.nav.logout}
-            </button>
-          </form>
+          <UserMenu
+            userId={userId}
+            userName={userName}
+            userEmail={userEmail}
+            userImage={userImage}
+            dict={dict}
+          />
         </header>
         <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>

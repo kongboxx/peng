@@ -26,12 +26,20 @@ export default {
   },
   session: { strategy: "jwt" },
   callbacks: {
-    jwt({ token, user }) {
+    jwt({ token, user, trigger, session }) {
       // ครั้งแรกตอน sign-in: user มีค่า → ใส่ id/orgId ลง token
       if (user) {
         token.id = user.id as string;
         const orgId = (user as { orgId?: string }).orgId;
         if (orgId) token.orgId = orgId;
+      }
+      // แก้โปรไฟล์ (unstable_update) → sync ชื่อ/รูปเข้า token
+      if (trigger === "update" && session) {
+        const u = (session as { user?: { name?: unknown; image?: unknown } })
+          .user;
+        if (typeof u?.name === "string") token.name = u.name;
+        if (typeof u?.image === "string") token.picture = u.image;
+        else if (u?.image === null) token.picture = null;
       }
       return token;
     },

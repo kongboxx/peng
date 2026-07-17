@@ -18,6 +18,7 @@ export const th = {
     reports: "รายงาน",
     settings: "ตั้งค่า",
     createIssue: "สร้างงาน",
+    profile: "โปรไฟล์ของฉัน",
     logout: "ออกจากระบบ",
   },
   notifications: {

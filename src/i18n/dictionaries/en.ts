@@ -17,6 +17,7 @@ export const en = {
     reports: "Reports",
     settings: "Settings",
     createIssue: "Create issue",
+    profile: "My profile",
     logout: "Sign out",
   },
   notifications: {
