@@ -14,6 +14,7 @@ export const th = {
     overview: "ภาพรวม",
     board: "บอร์ด",
     backlog: "Backlog",
+    reports: "รายงาน",
     settings: "ตั้งค่า",
     createIssue: "สร้างงาน",
     logout: "ออกจากระบบ",

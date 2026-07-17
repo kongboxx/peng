@@ -15,6 +15,7 @@ import {
   FolderIcon,
   BoardIcon,
   BacklogIcon,
+  ReportIcon,
   SettingsIcon,
   PlusIcon,
 } from "./icons";
@@ -145,6 +146,14 @@ export function AppShell({
                   )}
                   icon={<BacklogIcon />}
                   label={dict.nav.backlog}
+                />
+                <NavItem
+                  href={`/projects/${currentProject.key}/reports`}
+                  active={pathname.startsWith(
+                    `/projects/${currentProject.key}/reports`,
+                  )}
+                  icon={<ReportIcon />}
+                  label={dict.nav.reports}
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/settings`}

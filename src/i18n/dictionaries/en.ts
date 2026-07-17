@@ -13,6 +13,7 @@ export const en = {
     overview: "Overview",
     board: "Board",
     backlog: "Backlog",
+    reports: "Reports",
     settings: "Settings",
     createIssue: "Create issue",
     logout: "Sign out",

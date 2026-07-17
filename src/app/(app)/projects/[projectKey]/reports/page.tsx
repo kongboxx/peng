@@ -1,0 +1,115 @@
+import Link from "next/link";
+
+import { requireUser } from "@/server/auth/session";
+import { getProjectReport } from "@/server/services/report.service";
+import { resolveLocale } from "@/i18n/request";
+import { formatDate } from "@/i18n/format";
+import { StatCard, StatusDonut, BarList } from "@/components/report/charts";
+
+interface Props {
+  params: Promise<{ projectKey: string }>;
+}
+
+export const metadata = { title: "รายงาน · แพลนเอง" };
+
+export default async function ProjectReportsPage({ params }: Props) {
+  const { projectKey } = await params;
+  const { userId } = await requireUser();
+  const [{ report, project }, locale] = await Promise.all([
+    getProjectReport(projectKey, userId),
+    resolveLocale(),
+  ]);
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+      <div className="flex items-center gap-2 text-sm">
+        <Link
+          href={`/projects/${project.key}`}
+          className="text-muted hover:text-foreground hover:underline"
+        >
+          {project.key}
+        </Link>
+        <span className="text-muted">/</span>
+        <h1 className="text-lg font-semibold">รายงาน</h1>
+      </div>
+
+      {report.total === 0 ? (
+        <div className="rounded-lg border border-dashed border-border bg-surface px-4 py-12 text-center text-sm text-muted">
+          ยังไม่มีงานในโปรเจกต์นี้ — สร้างงานก่อนเพื่อดูรายงาน
+        </div>
+      ) : (
+        <>
+          {/* stat cards */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard label="งานทั้งหมด" value={report.total} />
+            <StatCard
+              label="เสร็จแล้ว"
+              value={report.byCategory.done}
+              sub={`${report.completionPct}% ของทั้งหมด`}
+              accent
+            />
+            <StatCard label="กำลังทำ" value={report.byCategory.inProgress} />
+            <StatCard
+              label="Story Points"
+              value={`${report.points.done}/${report.points.total}`}
+              sub="เสร็จ / ทั้งหมด"
+            />
+          </div>
+
+          {/* donut + recently resolved */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold">ภาพรวมสถานะ</h2>
+              <StatusDonut
+                todo={report.byCategory.todo}
+                inProgress={report.byCategory.inProgress}
+                done={report.byCategory.done}
+                pct={report.completionPct}
+              />
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold">เสร็จล่าสุด</h2>
+              {report.recentlyResolved.length === 0 ? (
+                <p className="text-sm text-muted">— ยังไม่มีงานที่เสร็จ —</p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border">
+                  {report.recentlyResolved.map((r) => (
+                    <li key={r.key} className="flex items-center gap-2.5 py-2">
+                      <span className="shrink-0 text-base">{r.typeIcon}</span>
+                      <Link
+                        href={`/projects/${project.key}/issues/${r.key}`}
+                        className="min-w-0 flex-1 truncate text-sm hover:underline"
+                      >
+                        {r.summary}
+                      </Link>
+                      <span className="shrink-0 text-xs text-muted">
+                        {formatDate(r.resolvedAt, locale)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {/* breakdowns */}
+          <div className="grid gap-3 md:grid-cols-3">
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold">ตามประเภทงาน</h2>
+              <BarList slices={report.byType} />
+            </section>
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold">ตามความสำคัญ</h2>
+              <BarList slices={report.byPriority} color="#e2703a" />
+            </section>
+            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold">ตามผู้รับผิดชอบ</h2>
+              <BarList slices={report.byAssignee} color="#6554c0" />
+            </section>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
