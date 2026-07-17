@@ -170,6 +170,39 @@ export async function createIssue(
   return issue.toObject();
 }
 
+/**
+ * ติดตาม/เลิกติดตาม issue ของตัวเอง (FR-015) — สมาชิกทุก role ทำได้
+ * (ไม่ผ่าน optimistic lock/version เพราะไม่ใช่การแก้เนื้องาน).
+ */
+export async function setWatching(
+  issueKey: string,
+  userId: string,
+  watch: boolean,
+): Promise<{ watching: boolean; count: number }> {
+  await connectDB();
+  const issue = await Issue.findOne({
+    key: issueKey.toUpperCase(),
+    deletedAt: null,
+  }).lean<IIssue>();
+  if (!issue) throw errors.notFound("ไม่พบงาน (issue) นี้");
+  // guard: ต้องเป็นสมาชิกโปรเจกต์ (role ใดก็ได้)
+  await resolveProjectRole(issue, userId);
+
+  const oid = new Types.ObjectId(userId);
+  await Issue.updateOne(
+    { _id: issue._id },
+    watch ? { $addToSet: { watchers: oid } } : { $pull: { watchers: oid } },
+  );
+  const updated = await Issue.findById(issue._id)
+    .select("watchers")
+    .lean<{ watchers: Types.ObjectId[] }>();
+  const watchers = updated?.watchers ?? [];
+  return {
+    watching: watchers.some((w) => w.toString() === userId),
+    count: watchers.length,
+  };
+}
+
 /** โหลด project ของ issue + role ของ user (ใช้ตอน update/get) */
 async function resolveProjectRole(issue: IIssue, userId: string) {
   const project = await Project.findById(issue.projectId).lean<IProject>();

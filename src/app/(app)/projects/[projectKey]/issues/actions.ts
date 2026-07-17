@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/server/auth/session";
-import { createIssue, updateIssue } from "@/server/services/issue.service";
+import {
+  createIssue,
+  updateIssue,
+  setWatching,
+} from "@/server/services/issue.service";
 import {
   createSubtask,
   toggleSubtask,
@@ -82,6 +86,8 @@ export async function updateIssueAction(
     assigneeId: str(formData, "assigneeId") ?? null,
     storyPoints: sp !== undefined ? Number(sp) : null,
     labels: parseLabels(formData),
+    // input type=date อยู่ในฟอร์มเสมอ → ว่าง = ผู้ใช้ตั้งใจล้างกำหนดส่ง
+    dueDate: str(formData, "dueDate") ?? null,
     version: Number(formData.get("version")),
   };
 
@@ -99,6 +105,24 @@ export async function updateIssueAction(
   }
 
   redirect(`/projects/${projectKey}/issues/${issueKey}`);
+}
+
+/** ติดตาม/เลิกติดตาม issue ของตัวเอง (FR-015) — สมาชิกทุก role ทำได้ */
+export async function toggleWatchAction(
+  projectKey: string,
+  issueKey: string,
+  watch: boolean,
+): Promise<{ watching: boolean; count: number } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    const result = await setWatching(issueKey, userId, watch);
+    revalidatePath(`/projects/${projectKey}/issues/${issueKey}`);
+    return result;
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[toggleWatchAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
 }
 
 /** เพิ่มงานย่อยแบบ inline จาก checklist บนหน้างานหลัก (D3) */

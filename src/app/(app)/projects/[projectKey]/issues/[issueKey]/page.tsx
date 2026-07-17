@@ -42,6 +42,17 @@ export default async function IssueDetailPage({ params }: Props) {
   );
   const canEdit = can(role, "issue:write");
 
+  // ผู้ติดตาม (FR-015) — map id → ชื่อจากทำเนียบสมาชิก
+  const nameById = new Map(directory.map((m) => [m.id, m.name]));
+  const watchers = (issue.watchers ?? []).map((w) => {
+    const id = w.toString();
+    return { id, name: nameById.get(id) ?? "ผู้ใช้" };
+  });
+  // กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date)
+  const dueDateStr = issue.dueDate
+    ? new Date(issue.dueDate).toISOString().slice(0, 10)
+    : undefined;
+
   // งานย่อย (D3) — เฉพาะงานระดับ STANDARD (Story/Task/Bug) ที่มี subtask เป็นลูกได้
   const canHaveSubtasks = type?.level === ISSUE_LEVEL.STANDARD;
   const subtasks = canHaveSubtasks
@@ -77,7 +88,11 @@ export default async function IssueDetailPage({ params }: Props) {
         storyPoints={issue.storyPoints}
         assigneeId={issue.assigneeId ? issue.assigneeId.toString() : null}
         labels={issue.labels}
+        dueDate={dueDateStr}
         members={members}
+        watchers={watchers}
+        currentUserId={userId}
+        currentUserName={nameById.get(userId) ?? "คุณ"}
         canEdit={canEdit}
       >
         {canHaveSubtasks && (

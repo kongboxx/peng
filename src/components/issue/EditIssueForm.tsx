@@ -7,6 +7,7 @@ import { PRIORITIES } from "@/lib/constants";
 import type { FormState } from "@/lib/form";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { RichText } from "@/components/editor/RichText";
+import { WatchersPanel } from "./WatchersPanel";
 import type { PickerOption } from "./types";
 
 const initialState: FormState = {};
@@ -36,7 +37,11 @@ export function EditIssueForm({
   storyPoints,
   assigneeId,
   labels,
+  dueDate,
   members,
+  watchers,
+  currentUserId,
+  currentUserName,
   canEdit,
   children,
 }: {
@@ -49,7 +54,12 @@ export function EditIssueForm({
   storyPoints?: number | null;
   assigneeId?: string | null;
   labels: string[];
+  /** กำหนดส่งในรูป yyyy-MM-dd (ค่าเริ่มต้นของ input type=date) */
+  dueDate?: string;
   members: PickerOption[];
+  watchers: { id: string; name: string }[];
+  currentUserId: string;
+  currentUserName: string;
   canEdit: boolean;
   /** ช่องอภิปราย (comments/activity) — render ในคอลัมน์ซ้าย, อยู่นอก form */
   children?: ReactNode;
@@ -97,95 +107,115 @@ export function EditIssueForm({
         {children}
       </div>
 
-      {/* ---------- คอลัมน์ขวา: แผงข้อมูลงาน (form หลัก) ---------- */}
-      <form
-        id={FORM_ID}
-        action={formAction}
-        noValidate
-        className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 lg:sticky lg:top-6"
-      >
-        {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
-        <input type="hidden" name="version" value={version} />
+      {/* ---------- คอลัมน์ขวา: แผงข้อมูลงาน (form หลัก) + ผู้ติดตาม ---------- */}
+      <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+        <form
+          id={FORM_ID}
+          action={formAction}
+          noValidate
+          className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+        >
+          {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
+          <input type="hidden" name="version" value={version} />
 
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-          ข้อมูลงาน
-        </h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+            ข้อมูลงาน
+          </h2>
 
-        {state.error && (
-          <p
-            role="alert"
-            className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
-          >
-            {state.error}
-          </p>
-        )}
+          {state.error && (
+            <p
+              role="alert"
+              className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+            >
+              {state.error}
+            </p>
+          )}
 
-        <PanelRow label="ผู้รับผิดชอบ">
-          <select
-            name="assigneeId"
-            defaultValue={assigneeId ?? ""}
-            disabled={!canEdit}
-            className={fieldClass}
-          >
-            <option value="">— ไม่ระบุ —</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </PanelRow>
+          <PanelRow label="ผู้รับผิดชอบ">
+            <select
+              name="assigneeId"
+              defaultValue={assigneeId ?? ""}
+              disabled={!canEdit}
+              className={fieldClass}
+            >
+              <option value="">— ไม่ระบุ —</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </PanelRow>
 
-        <PanelRow label="ความสำคัญ">
-          <select
-            name="priority"
-            defaultValue={priority}
-            disabled={!canEdit}
-            className={fieldClass}
-          >
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </PanelRow>
+          <PanelRow label="ความสำคัญ">
+            <select
+              name="priority"
+              defaultValue={priority}
+              disabled={!canEdit}
+              className={fieldClass}
+            >
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </PanelRow>
 
-        <PanelRow label="Story points">
-          <input
-            name="storyPoints"
-            type="number"
-            min={0}
-            defaultValue={storyPoints ?? ""}
-            disabled={!canEdit}
-            className={fieldClass}
-          />
-        </PanelRow>
+          <PanelRow label="Story points">
+            <input
+              name="storyPoints"
+              type="number"
+              min={0}
+              defaultValue={storyPoints ?? ""}
+              disabled={!canEdit}
+              className={fieldClass}
+            />
+          </PanelRow>
 
-        <PanelRow label="ป้ายกำกับ (คั่นด้วย ,)">
-          <input
-            name="labels"
-            defaultValue={labels.join(", ")}
-            disabled={!canEdit}
-            placeholder="frontend, urgent"
-            className={fieldClass}
-          />
-        </PanelRow>
+          <PanelRow label="กำหนดส่ง">
+            <input
+              name="dueDate"
+              type="date"
+              defaultValue={dueDate ?? ""}
+              disabled={!canEdit}
+              className={fieldClass}
+            />
+          </PanelRow>
 
-        {canEdit ? (
-          <button
-            type="submit"
-            disabled={pending}
-            className="mt-1 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-          >
-            {pending ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
-          </button>
-        ) : (
-          <p className="text-xs text-muted">
-            คุณมีสิทธิ์ดูอย่างเดียว (Viewer) — แก้ไขไม่ได้
-          </p>
-        )}
-      </form>
+          <PanelRow label="ป้ายกำกับ (คั่นด้วย ,)">
+            <input
+              name="labels"
+              defaultValue={labels.join(", ")}
+              disabled={!canEdit}
+              placeholder="frontend, urgent"
+              className={fieldClass}
+            />
+          </PanelRow>
+
+          {canEdit ? (
+            <button
+              type="submit"
+              disabled={pending}
+              className="mt-1 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+            >
+              {pending ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
+            </button>
+          ) : (
+            <p className="text-xs text-muted">
+              คุณมีสิทธิ์ดูอย่างเดียว (Viewer) — แก้ไขไม่ได้
+            </p>
+          )}
+        </form>
+
+        <WatchersPanel
+          projectKey={projectKey}
+          issueKey={issueKey}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          initialWatchers={watchers}
+        />
+      </div>
     </div>
   );
 }

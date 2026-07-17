@@ -13,6 +13,7 @@ export const createIssueSchema = z.object({
   priority: z.enum(PRIORITIES).optional(),
   storyPoints: z.coerce.number().min(0).nullable().optional(),
   labels: z.array(z.string().trim()).optional(),
+  dueDate: z.coerce.date().nullable().optional(),
 });
 
 export const updateIssueSchema = z.object({
@@ -23,6 +24,8 @@ export const updateIssueSchema = z.object({
   parentId: objectId.nullable().optional(),
   storyPoints: z.coerce.number().min(0).nullable().optional(),
   labels: z.array(z.string().trim()).optional(),
+  // กำหนดส่ง (FR-001 field) — "" จาก client → null (ล้างค่า)
+  dueDate: z.coerce.date().nullable().optional(),
   // BR-011 optimistic lock — client ต้องส่ง version ล่าสุดที่ตัวเองเห็น
   version: z.coerce.number().int().min(0),
 });
