@@ -3,8 +3,9 @@ import Link from "next/link";
 import { requireUser } from "@/server/auth/session";
 import {
   getProjectForUser,
-  getMemberOptions,
+  getMemberDirectory,
 } from "@/server/services/project.service";
+import { ISSUE_LEVEL } from "@/lib/constants";
 import { getBoardForProject } from "@/server/services/board.service";
 import { can } from "@/server/auth/rbac";
 import BoardClient from "@/components/board/BoardClient";
@@ -18,17 +19,23 @@ export default async function BoardPage({ params }: Props) {
   const { userId } = await requireUser();
   const { project, role } = await getProjectForUser(projectKey, userId);
   const board = await getBoardForProject(projectKey, userId);
-  const members = await getMemberOptions(project);
+  const directory = await getMemberDirectory(project);
 
   const typeIcons: Record<string, string> = {};
   for (const t of project.issueTypes) {
     typeIcons[t._id.toString()] = t.icon ?? "•";
   }
-  const memberLabels: Record<string, string> = {};
-  for (const m of members) memberLabels[m.id] = m.label;
+  const memberNames: Record<string, string> = {};
+  for (const m of directory) memberNames[m.id] = m.name;
 
   const canTransition = can(role, "issue:transition");
   const canCreateIssue = can(role, "issue:write");
+
+  // ชนิดงาน default สำหรับ quick-add — ตัวแรกระดับ STANDARD (Story/Task) ไม่งั้นตัวแรกสุด
+  const defaultType =
+    project.issueTypes.find((t) => t.level === ISSUE_LEVEL.STANDARD) ??
+    project.issueTypes[0];
+  const defaultTypeId = defaultType?._id.toString() ?? "";
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,8 +75,10 @@ export default async function BoardPage({ params }: Props) {
         projectKey={project.key}
         columns={board.columns}
         typeIcons={typeIcons}
-        memberLabels={memberLabels}
+        memberNames={memberNames}
         canTransition={canTransition}
+        canCreateIssue={canCreateIssue}
+        defaultTypeId={defaultTypeId}
       />
     </div>
   );

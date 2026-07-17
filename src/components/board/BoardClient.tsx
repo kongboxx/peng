@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -23,6 +23,8 @@ export interface BoardCard {
   statusCategory: string;
   priority: string;
   assigneeId: string | null;
+  storyPoints: number | null;
+  labels: string[];
   version: number;
 }
 
@@ -38,8 +40,10 @@ interface Props {
   projectKey: string;
   columns: BoardColumn[];
   typeIcons: Record<string, string>;
-  memberLabels: Record<string, string>;
+  memberNames: Record<string, string>;
   canTransition: boolean;
+  canCreateIssue: boolean;
+  defaultTypeId: string;
 }
 
 const PRIORITY_COLOR: Record<string, string> = {
@@ -50,16 +54,75 @@ const PRIORITY_COLOR: Record<string, string> = {
   Lowest: "bg-slate-400",
 };
 
+// สีวนสำหรับ avatar / label — เลือกจาก hash ของสตริง ให้คงที่ต่อคน/ป้าย
+const AVATAR_COLORS = [
+  "bg-rose-500",
+  "bg-orange-500",
+  "bg-amber-500",
+  "bg-emerald-600",
+  "bg-teal-600",
+  "bg-sky-600",
+  "bg-indigo-600",
+  "bg-violet-600",
+  "bg-fuchsia-600",
+];
+
+function hashCode(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function avatarColor(id: string): string {
+  return AVATAR_COLORS[hashCode(id) % AVATAR_COLORS.length];
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+function Avatar({ id, name }: { id: string; name: string }) {
+  return (
+    <span
+      className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white ${avatarColor(
+        id,
+      )}`}
+      title={name}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+function LabelChip({ label }: { label: string }) {
+  const hue = hashCode(label) % 360;
+  return (
+    <span
+      className="rounded-sm px-1.5 py-0.5 text-[10px] font-medium leading-none"
+      style={{
+        backgroundColor: `hsl(${hue} 70% 92%)`,
+        color: `hsl(${hue} 55% 30%)`,
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
 function Card({
   card,
   icon,
-  assignee,
+  assigneeId,
+  assigneeName,
   draggable,
   projectKey,
 }: {
   card: BoardCard;
   icon?: string;
-  assignee?: string;
+  assigneeId?: string | null;
+  assigneeName?: string;
   draggable: boolean;
   projectKey: string;
 }) {
@@ -74,35 +137,136 @@ function Card({
       ref={setNodeRef}
       data-testid="board-card"
       data-key={card.key}
-      className={`flex flex-col gap-2 rounded-md border border-foreground/10 bg-background p-3 shadow-sm ${
+      className={`flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
         draggable ? "cursor-grab active:cursor-grabbing" : ""
       } ${isDragging ? "opacity-40" : ""}`}
       {...(draggable ? { ...listeners, ...attributes } : {})}
     >
+      {card.labels.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {card.labels.map((l) => (
+            <LabelChip key={l} label={l} />
+          ))}
+        </div>
+      )}
+
       <p className="text-sm leading-snug">{card.summary}</p>
-      <div className="flex items-center gap-2 text-xs text-foreground/60">
+
+      <div className="flex items-center gap-2 text-xs text-muted">
         <span title="ประเภทงาน">{icon}</span>
         <Link
           href={`/projects/${projectKey}/issues/${card.key}`}
-          className="font-mono hover:underline"
+          className="font-mono hover:text-accent hover:underline"
           onPointerDown={(e) => e.stopPropagation()}
         >
           {card.key}
         </Link>
-        <span
-          className={`ml-auto inline-block h-2 w-2 rounded-full ${
-            PRIORITY_COLOR[card.priority] ?? "bg-foreground/30"
-          }`}
-          title={`Priority: ${card.priority}`}
-        />
-        {assignee && (
+
+        <span className="ml-auto flex items-center gap-2">
+          {card.storyPoints != null && (
+            <span
+              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-hover px-1.5 text-[11px] font-semibold text-muted"
+              title={`Story points: ${card.storyPoints}`}
+            >
+              {card.storyPoints}
+            </span>
+          )}
           <span
-            className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground/10 text-[10px] font-medium uppercase"
-            title={assignee}
-          >
-            {assignee.slice(0, 2)}
-          </span>
-        )}
+            className={`inline-block h-2 w-2 rounded-full ${
+              PRIORITY_COLOR[card.priority] ?? "bg-foreground/30"
+            }`}
+            title={`Priority: ${card.priority}`}
+          />
+          {assigneeId && (
+            <Avatar id={assigneeId} name={assigneeName ?? assigneeId} />
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function QuickAdd({
+  onCreate,
+}: {
+  onCreate: (summary: string) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (open) ref.current?.focus();
+  }, [open]);
+
+  async function submit() {
+    const text = draft.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    const ok = await onCreate(text);
+    setBusy(false);
+    if (ok) {
+      setDraft("");
+      ref.current?.focus();
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-md px-2 py-1.5 text-left text-xs text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+      >
+        + เพิ่มการ์ด
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-accent bg-background p-2 shadow-sm">
+      <textarea
+        ref={ref}
+        rows={2}
+        value={draft}
+        disabled={busy}
+        placeholder="พิมพ์หัวข้องาน แล้วกด Enter"
+        className="resize-none rounded-sm bg-transparent text-sm outline-none"
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            void submit();
+          }
+          if (e.key === "Escape") {
+            setOpen(false);
+            setDraft("");
+          }
+        }}
+        onBlur={() => {
+          if (!draft.trim()) setOpen(false);
+        }}
+      />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy || !draft.trim()}
+          className="rounded bg-accent px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+        >
+          {busy ? "กำลังสร้าง…" : "สร้าง"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setDraft("");
+          }}
+          className="text-xs text-muted hover:text-foreground"
+        >
+          ยกเลิก
+        </button>
       </div>
     </div>
   );
@@ -111,15 +275,19 @@ function Card({
 function Column({
   column,
   typeIcons,
-  memberLabels,
+  memberNames,
   canTransition,
+  canCreateIssue,
   projectKey,
+  onCreate,
 }: {
   column: BoardColumn;
   typeIcons: Record<string, string>;
-  memberLabels: Record<string, string>;
+  memberNames: Record<string, string>;
   canTransition: boolean;
+  canCreateIssue: boolean;
   projectKey: string;
+  onCreate: (column: BoardColumn, summary: string) => Promise<boolean>;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: column._id,
@@ -129,10 +297,10 @@ function Column({
   return (
     <div className="flex w-72 shrink-0 flex-col gap-2">
       <div className="flex items-center justify-between px-1">
-        <h3 className="text-sm font-semibold text-foreground/70">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
           {column.name}
         </h3>
-        <span className="rounded-full bg-foreground/10 px-2 text-xs text-foreground/60">
+        <span className="rounded-full bg-surface-hover px-2 text-xs text-muted">
           {column.cards.length}
         </span>
       </div>
@@ -141,9 +309,7 @@ function Column({
         data-testid="board-column"
         data-name={column.name}
         className={`flex min-h-32 flex-col gap-2 rounded-lg border p-2 transition-colors ${
-          isOver
-            ? "border-foreground/40 bg-foreground/5"
-            : "border-foreground/10 bg-foreground/[0.02]"
+          isOver ? "border-accent bg-accent-soft" : "border-border bg-surface"
         }`}
       >
         {column.cards.map((c) => (
@@ -151,15 +317,17 @@ function Column({
             key={c._id}
             card={c}
             icon={typeIcons[c.typeId]}
-            assignee={c.assigneeId ? memberLabels[c.assigneeId] : undefined}
+            assigneeId={c.assigneeId}
+            assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
             draggable={canTransition}
             projectKey={projectKey}
           />
         ))}
         {column.cards.length === 0 && (
-          <p className="px-1 py-4 text-center text-xs text-foreground/40">
-            ว่าง
-          </p>
+          <p className="px-1 py-3 text-center text-xs text-muted/70">ว่าง</p>
+        )}
+        {canCreateIssue && (
+          <QuickAdd onCreate={(summary) => onCreate(column, summary)} />
         )}
       </div>
     </div>
@@ -170,8 +338,10 @@ export default function BoardClient({
   projectKey,
   columns: initialColumns,
   typeIcons,
-  memberLabels,
+  memberNames,
   canTransition,
+  canCreateIssue,
+  defaultTypeId,
 }: Props) {
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
@@ -191,6 +361,74 @@ export default function BoardClient({
 
   function findCardColumn(cols: BoardColumn[], cardId: string) {
     return cols.find((c) => c.cards.some((x) => x._id === cardId));
+  }
+
+  // quick-add: สร้าง issue → ถ้าคอลัมน์ไม่ใช่สถานะเริ่มต้น ก็ transition ไปสถานะคอลัมน์นั้น
+  async function createInColumn(
+    column: BoardColumn,
+    summary: string,
+  ): Promise<boolean> {
+    if (!defaultTypeId) {
+      setError("โปรเจกต์นี้ยังไม่มีชนิดงาน");
+      return false;
+    }
+    setError(null);
+    try {
+      const res = await fetch("/api/issues", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectKey, typeId: defaultTypeId, summary }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error?.message ?? "สร้างการ์ดไม่สำเร็จ");
+      }
+      let { issue } = await res.json();
+
+      const targetStatus = column.statusIds[0];
+      if (targetStatus && issue.statusId !== targetStatus) {
+        const tRes = await fetch(`/api/issues/${issue.key}/transitions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            toStatusId: targetStatus,
+            expectedVersion: issue.version,
+          }),
+        });
+        if (tRes.ok) {
+          const t = await tRes.json();
+          issue = {
+            ...issue,
+            statusId: t.issue.statusId,
+            statusCategory: t.issue.statusCategory,
+            version: t.issue.version,
+          };
+        }
+      }
+
+      const newCard: BoardCard = {
+        _id: issue._id,
+        key: issue.key,
+        summary: issue.summary,
+        typeId: issue.typeId,
+        statusId: issue.statusId,
+        statusCategory: issue.statusCategory ?? "",
+        priority: issue.priority,
+        assigneeId: issue.assigneeId ?? null,
+        storyPoints: issue.storyPoints ?? null,
+        labels: issue.labels ?? [],
+        version: issue.version,
+      };
+      setColumns((cols) =>
+        cols.map((c) =>
+          c._id === column._id ? { ...c, cards: [...c.cards, newCard] } : c,
+        ),
+      );
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
   }
 
   function onDragStart(e: DragStartEvent) {
@@ -284,9 +522,11 @@ export default function BoardClient({
               key={col._id}
               column={col}
               typeIcons={typeIcons}
-              memberLabels={memberLabels}
+              memberNames={memberNames}
               canTransition={dndEnabled}
+              canCreateIssue={canCreateIssue}
               projectKey={projectKey}
+              onCreate={createInColumn}
             />
           ))}
         </div>
@@ -295,6 +535,12 @@ export default function BoardClient({
             <Card
               card={activeCard}
               icon={typeIcons[activeCard.typeId]}
+              assigneeId={activeCard.assigneeId}
+              assigneeName={
+                activeCard.assigneeId
+                  ? memberNames[activeCard.assigneeId]
+                  : undefined
+              }
               draggable={false}
               projectKey={projectKey}
             />

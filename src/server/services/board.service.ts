@@ -54,6 +54,8 @@ export interface BoardCard {
   statusCategory: string;
   priority: string;
   assigneeId: string | null;
+  storyPoints: number | null;
+  labels: string[];
   version: number;
 }
 
@@ -82,6 +84,8 @@ function toCard(i: IIssue): BoardCard {
     statusCategory: i.statusCategory,
     priority: i.priority,
     assigneeId: i.assigneeId ? i.assigneeId.toString() : null,
+    storyPoints: i.storyPoints ?? null,
+    labels: i.labels ?? [],
     version: i.version,
   };
 }
