@@ -90,7 +90,7 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-foreground/60">
         มีบัญชีแล้ว?{" "}
-        <Link href="/login" className="underline">
+        <Link href="/?auth=login" className="underline">
           เข้าสู่ระบบ
         </Link>
       </p>

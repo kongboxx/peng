@@ -15,7 +15,9 @@ import {
  */
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_PATHS = new Set(["/", "/login", "/register"]);
+const PUBLIC_PATHS = new Set(["/", "/register"]);
+// หน้า login เดิมถูกแทนด้วย modal บนหน้าแรก (?auth=login)
+const LOGIN_URL = "/?auth=login";
 
 export default auth((req) => {
   const { nextUrl } = req;
@@ -64,10 +66,13 @@ export default auth((req) => {
     );
   }
 
+  // /login เดิม (bookmark/ลิงก์เก่า) → เปิด modal บนหน้าแรกแทน
+  if (path === "/login") {
+    return NextResponse.redirect(new URL(LOGIN_URL, nextUrl));
+  }
+
   if (!PUBLIC_PATHS.has(path)) {
-    const loginUrl = new URL("/login", nextUrl);
-    loginUrl.searchParams.set("callbackUrl", path);
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(new URL(LOGIN_URL, nextUrl));
   }
 
   return NextResponse.next();

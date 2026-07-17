@@ -12,7 +12,7 @@ export default async function AppLayout({
 }) {
   const session = await auth();
   // defense-in-depth — proxy.ts เป็นด่านหลัก แต่กันซ้ำที่ layout ด้วย
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect("/?auth=login");
 
   const [locale, projects] = await Promise.all([
     resolveLocale(),

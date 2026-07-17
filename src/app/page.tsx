@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { auth } from "@/server/auth/auth";
 import { BoardIcon, BacklogIcon, ReportIcon } from "@/components/shell/icons";
+import { LoginModal } from "@/components/auth/LoginModal";
 
 export const metadata = {
   title: "แพลนเอง (Peng) — วางแผนงานสไตล์ Jira",
@@ -13,23 +14,31 @@ const features = [
   {
     icon: BoardIcon,
     title: "บอร์ดแบบลากวาง",
-    desc: "จัดการงานเป็นคอลัมน์ตามสถานะ ลากการ์ดข้ามเลนได้ทันที",
+    desc: "ลากการ์ดข้ามคอลัมน์ เห็นสถานะทุกงานของทีมในพริบตา",
   },
   {
     icon: BacklogIcon,
     title: "Backlog & Sprint",
-    desc: "จัดลำดับงาน วาง story point และวางแผนรอบการทำงาน",
+    desc: "จัดลำดับความสำคัญ วาง story point แล้วปิด sprint ได้ตามจริง",
   },
   {
     icon: ReportIcon,
     title: "รายงานสรุป",
-    desc: "เห็นภาพรวมความคืบหน้า สถานะงาน และภาระของทีมในหน้าเดียว",
+    desc: "ความคืบหน้า สถานะงาน และภาระของทีม สรุปให้ในหน้าเดียว",
   },
 ];
 
-export default async function Home() {
-  const session = await auth();
+interface Props {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export default async function Home({ searchParams }: Props) {
+  const [session, sp] = await Promise.all([auth(), searchParams]);
   const isLoggedIn = Boolean(session?.user?.id);
+  const googleEnabled = Boolean(
+    process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
+  );
+  const showLogin = !isLoggedIn && sp.auth === "login";
 
   return (
     <div className="flex min-h-full flex-col">
@@ -50,7 +59,7 @@ export default async function Home() {
           </Link>
         ) : (
           <Link
-            href="/login"
+            href="/?auth=login"
             className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none"
           >
             เข้าสู่ระบบ
@@ -62,15 +71,17 @@ export default async function Home() {
       <main className="flex flex-1 flex-col">
         <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-16 pb-12 text-center sm:pt-24">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
-            ✦ วางแผนงานสไตล์ Jira
+            ✦ วางแผนงานสไตล์ Jira ในภาษาไทย
           </span>
           <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-            วางแผนงานทั้งทีม
-            <br className="hidden sm:block" /> ให้เห็นภาพในที่เดียว
+            หยุดจดงานกระจัดกระจาย
+            <br className="hidden sm:block" />{" "}
+            <span className="text-accent">วางแผนเองทั้งทีม</span> ในที่เดียว
           </h1>
           <p className="max-w-xl text-base text-muted sm:text-lg">
-            แพลนเอง (Peng) ช่วยให้ทีมของคุณสร้างงาน จัดบอร์ด ติดตามความคืบหน้า
-            และดูรายงานสรุปได้อย่างลื่นไหล — เรียบง่ายแต่ครบเครื่อง
+            แพลนเอง (Peng) รวมบอร์ด, backlog และรายงานความคืบหน้าไว้ในแอปเดียว —
+            รู้ทันทีว่าใครทำอะไร ค้างตรงไหน และงานจะเสร็จเมื่อไหร่
+            เริ่มใช้ได้เลยไม่ต้องตั้งค่าให้ยุ่งยาก
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             {isLoggedIn ? (
@@ -83,10 +94,10 @@ export default async function Home() {
             ) : (
               <>
                 <Link
-                  href="/login"
+                  href="/?auth=login"
                   className="rounded-md bg-accent px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover motion-reduce:transition-none"
                 >
-                  เข้าสู่ระบบ
+                  เริ่มใช้งาน — เข้าสู่ระบบ
                 </Link>
                 <Link
                   href="/register"
@@ -119,6 +130,8 @@ export default async function Home() {
       <footer className="border-t border-border px-6 py-5 text-center text-xs text-muted">
         แพลนเอง (Peng) · เครื่องมือวางแผนงานสำหรับทีม
       </footer>
+
+      <LoginModal open={showLogin} googleEnabled={googleEnabled} />
     </div>
   );
 }
