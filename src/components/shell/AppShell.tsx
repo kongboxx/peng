@@ -15,6 +15,7 @@ import type { Dictionary } from "@/i18n/dictionaries/th";
 import {
   DashboardIcon,
   FolderIcon,
+  SearchIcon,
   RoadmapIcon,
   BoardIcon,
   BacklogIcon,
@@ -197,6 +198,12 @@ export function AppShell({
             active={pathname === "/projects"}
             icon={<FolderIcon />}
             label={dict.nav.allProjects}
+          />
+          <NavItem
+            href="/search"
+            active={pathname === "/search"}
+            icon={<SearchIcon />}
+            label={dict.nav.search}
           />
 
           {currentProject && (

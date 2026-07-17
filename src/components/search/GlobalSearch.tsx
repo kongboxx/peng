@@ -89,6 +89,14 @@ export function GlobalSearch({ dict }: { dict: SearchDict }) {
     router.push(`/projects/${r.projectKey}/issues/${r.key}`);
   }
 
+  function goAdvanced() {
+    const q = query.trim();
+    setOpen(false);
+    setQuery("");
+    setResults([]);
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
       setOpen(false);
@@ -185,6 +193,22 @@ export function GlobalSearch({ dict }: { dict: SearchDict }) {
               ))}
             </ul>
           )}
+          <button
+            type="button"
+            onClick={goAdvanced}
+            className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-xs text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="h-3.5 w-3.5"
+            >
+              <path d="M3 6h18M6 12h12M10 18h4" strokeLinecap="round" />
+            </svg>
+            ค้นหาขั้นสูงทั้งหมด →
+          </button>
         </div>
       )}
     </div>

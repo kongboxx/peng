@@ -9,6 +9,7 @@ export const en = {
     dashboard: "Dashboard",
     projects: "Projects",
     allProjects: "All projects",
+    search: "Search issues",
     myProjects: "My projects",
     overview: "Overview",
     roadmap: "Roadmap",

@@ -31,6 +31,15 @@ export function FolderIcon({ className }: IconProps) {
   );
 }
 
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
 export function BoardIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>

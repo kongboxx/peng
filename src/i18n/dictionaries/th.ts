@@ -10,6 +10,7 @@ export const th = {
     dashboard: "แดชบอร์ด",
     projects: "โปรเจกต์",
     allProjects: "โปรเจกต์ทั้งหมด",
+    search: "ค้นหางาน",
     myProjects: "โปรเจกต์ของฉัน",
     overview: "ภาพรวม",
     roadmap: "Roadmap",
