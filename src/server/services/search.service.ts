@@ -96,6 +96,8 @@ export interface AdvancedSearchFilters {
   /** userId ของผู้รับผิดชอบ; ใส่ UNASSIGNED เพื่อรวมงานที่ยังไม่มีคนรับ */
   assigneeIds?: string[];
   labels?: string[];
+  /** key = field-def id, value = option ids (หรือ "true"/"false" สำหรับ checkbox) */
+  customFieldFilters?: Record<string, string[]>;
 }
 
 export interface AdvancedSearchRow {
@@ -125,11 +127,21 @@ export interface SearchFilterOptions {
   projects: { key: string; name: string }[];
   members: { id: string; name: string; image: string | null }[];
   labels: string[];
+  customFields: CustomFieldFilterOption[];
+}
+
+/** ฟิลด์กำหนดเองที่กรองได้ (discrete) — รวมข้ามโปรเจกต์ที่ user เป็นสมาชิก */
+export interface CustomFieldFilterOption {
+  id: string;
+  name: string;
+  projectKey: string;
+  type: "select" | "multiselect" | "checkbox";
+  options: { value: string; label: string }[];
 }
 
 type ProjectScoped = Pick<
   IProject,
-  "_id" | "key" | "name" | "issueTypes" | "members"
+  "_id" | "key" | "name" | "issueTypes" | "members" | "customFields"
 >;
 
 /** โปรเจกต์ทั้งหมดที่ user เป็นสมาชิก (ใช้จำกัดสโคปการค้นหา) */
@@ -138,7 +150,7 @@ async function memberProjects(userId: string): Promise<ProjectScoped[]> {
     "members.userId": new Types.ObjectId(userId),
     deletedAt: null,
   })
-    .select("key name issueTypes members")
+    .select("key name issueTypes members customFields")
     .lean<ProjectScoped[]>();
 }
 
@@ -184,6 +196,26 @@ export async function advancedSearchIssues(
   }
   if (filters.labels?.length) {
     query.labels = { $in: filters.labels };
+  }
+  if (filters.customFieldFilters) {
+    // รู้ชนิดฟิลด์จาก def ของโปรเจกต์ในสโคป (checkbox → boolean, อื่น → option id)
+    const defById = new Map(
+      scoped.flatMap((p) =>
+        (p.customFields ?? []).map((f) => [f._id.toString(), f]),
+      ),
+    );
+    for (const [fieldId, rawValues] of Object.entries(
+      filters.customFieldFilters,
+    )) {
+      if (!rawValues.length) continue;
+      const def = defById.get(fieldId);
+      if (!def) continue;
+      const values =
+        def.type === "checkbox"
+          ? rawValues.map((v) => v === "true")
+          : rawValues;
+      query[`customFields.${fieldId}`] = { $in: values };
+    }
   }
   if (filters.assigneeIds?.length) {
     const wantUnassigned = filters.assigneeIds.includes(UNASSIGNED);
@@ -260,7 +292,7 @@ export async function getSearchFilterOptions(
 
   const projects = await memberProjects(userId);
   if (projects.length === 0) {
-    return { projects: [], members: [], labels: [] };
+    return { projects: [], members: [], labels: [], customFields: [] };
   }
 
   const projectIds = projects.map((p) => p._id);
@@ -289,12 +321,36 @@ export async function getSearchFilterOptions(
   })) as string[];
   const labels = rawLabels.filter(Boolean).sort((a, b) => a.localeCompare(b));
 
+  const FILTERABLE = new Set(["select", "multiselect", "checkbox"]);
+  const customFields: CustomFieldFilterOption[] = projects.flatMap((p) =>
+    [...(p.customFields ?? [])]
+      .filter((f) => FILTERABLE.has(f.type))
+      .sort((a, b) => a.order - b.order)
+      .map((f) => ({
+        id: f._id.toString(),
+        name: f.name,
+        projectKey: p.key,
+        type: f.type as "select" | "multiselect" | "checkbox",
+        options:
+          f.type === "checkbox"
+            ? [
+                { value: "true", label: "ใช่" },
+                { value: "false", label: "ไม่ใช่" },
+              ]
+            : f.options.map((o) => ({
+                value: o._id.toString(),
+                label: o.label,
+              })),
+      })),
+  );
+
   return {
     projects: projects
       .map((p) => ({ key: p.key, name: p.name }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     members,
     labels,
+    customFields,
   };
 }
 

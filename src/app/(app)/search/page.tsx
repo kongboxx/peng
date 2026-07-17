@@ -36,6 +36,13 @@ export default async function SearchPage({ searchParams }: Props) {
   const statusSet = new Set<string>(STATUS_CATEGORIES);
   const prioritySet = new Set<string>(PRIORITIES);
 
+  const customFieldFilters: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(sp)) {
+    if (!k.startsWith("cf_")) continue;
+    const vals = toList(v);
+    if (vals.length) customFieldFilters[k.slice(3)] = vals;
+  }
+
   const filters: AdvancedSearchFilters = {
     q: typeof sp.q === "string" ? sp.q : "",
     projectKeys: toList(sp.project),
@@ -47,6 +54,7 @@ export default async function SearchPage({ searchParams }: Props) {
     ) as Priority[],
     assigneeIds: toList(sp.assignee),
     labels: toList(sp.label),
+    customFieldFilters,
   };
 
   const [options, response] = await Promise.all([
