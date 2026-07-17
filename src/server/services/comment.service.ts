@@ -21,8 +21,16 @@ import {
   createCommentSchema,
   updateCommentSchema,
 } from "@/server/validation/comment.schema";
+import { REACTION_EMOJIS } from "@/lib/constants";
 import { recordActivity } from "./activity.service";
 import { notifyForComment } from "./notification.service";
+
+export interface ReactionView {
+  emoji: string;
+  count: number;
+  /** ผู้ใช้ปัจจุบันกด reaction นี้อยู่ไหม */
+  mine: boolean;
+}
 
 export interface CommentView {
   _id: string;
@@ -30,10 +38,27 @@ export interface CommentView {
   authorName: string;
   body: string;
   mentions: { id: string; name: string }[];
+  reactions: ReactionView[];
   edited: boolean;
   createdAt: string;
   canEdit: boolean;
   canDelete: boolean;
+}
+
+/** จัดกลุ่ม reactions → นับต่ออีโมจิ + ทำเครื่องหมายของตัวเอง (เรียงตามชุดที่กำหนด) */
+function groupReactions(
+  reactions: IComment["reactions"] | undefined,
+  userId: string,
+): ReactionView[] {
+  const list = reactions ?? [];
+  return REACTION_EMOJIS.map((emoji) => {
+    const forEmoji = list.filter((r) => r.emoji === emoji);
+    return {
+      emoji,
+      count: forEmoji.length,
+      mine: forEmoji.some((r) => r.userId.toString() === userId),
+    };
+  }).filter((r) => r.count > 0);
 }
 
 /** โหลด issue + project + role ของ user (guard: ต้องเป็นสมาชิก) */
@@ -90,6 +115,7 @@ function toView(
       id: m.toString(),
       name: names.get(m.toString()) ?? "ผู้ใช้",
     })),
+    reactions: groupReactions(c.reactions, userId),
     edited: !!c.editedAt,
     createdAt: c.createdAt.toISOString(),
     canEdit: isAuthor,
@@ -250,4 +276,35 @@ export async function deleteComment(
     { $set: { deletedAt: new Date() } },
   );
   return { id: comment._id.toString() };
+}
+
+/** สลับ reaction (กด/ยกเลิก) ของตัวเองบนคอมเมนต์ — ต้องมีสิทธิ์ comment:write */
+export async function toggleReaction(
+  commentId: string,
+  emoji: string,
+  userId: string,
+): Promise<CommentView> {
+  if (!REACTION_EMOJIS.includes(emoji as (typeof REACTION_EMOJIS)[number])) {
+    throw errors.validation("อีโมจินี้ไม่รองรับ", "emoji");
+  }
+  const { comment, role } = await resolveComment(commentId, userId);
+  requirePermission(role, "comment:write");
+
+  const oid = new Types.ObjectId(userId);
+  const has = (comment.reactions ?? []).some(
+    (r) => r.emoji === emoji && r.userId.toString() === userId,
+  );
+  await Comment.updateOne(
+    { _id: comment._id },
+    has
+      ? { $pull: { reactions: { emoji, userId: oid } } }
+      : { $push: { reactions: { emoji, userId: oid } } },
+  );
+
+  const updated = await Comment.findById(comment._id).lean<IComment>();
+  const names = await loadNames([
+    updated!.authorId.toString(),
+    ...updated!.mentions.map((m) => m.toString()),
+  ]);
+  return toView(updated!, names, userId, role);
 }

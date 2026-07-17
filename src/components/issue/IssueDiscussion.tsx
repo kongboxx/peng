@@ -6,6 +6,7 @@ import type { CommentView } from "@/server/services/comment.service";
 import type { ActivityView } from "@/server/services/activity.service";
 import { formatDateTime } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
+import { REACTION_EMOJIS } from "@/lib/constants";
 
 interface Member {
   id: string;
@@ -55,6 +56,7 @@ export function IssueDiscussion({
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   const memberName = (id: string) =>
@@ -111,6 +113,26 @@ export function IssueDiscussion({
       setError(e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function react(id: string, emoji: string) {
+    setError(null);
+    setPickerFor(null);
+    try {
+      const res = await fetch(`/api/comments/${id}/reactions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ emoji }),
+      });
+      const data = await res.json();
+      if (!res.ok)
+        throw new Error(data?.error?.message ?? "กด reaction ไม่สำเร็จ");
+      setComments((c) =>
+        c.map((x) => (x._id === id ? (data.comment as CommentView) : x)),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
     }
   }
 
@@ -217,6 +239,56 @@ export function IssueDiscussion({
                 ) : (
                   <>
                     <p className="whitespace-pre-wrap text-sm">{c.body}</p>
+
+                    {/* reactions (T5.2) — ชิปนับต่ออีโมจิ + ปุ่มเพิ่ม */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {c.reactions.map((r) => (
+                        <button
+                          key={r.emoji}
+                          type="button"
+                          onClick={() => canComment && react(c._id, r.emoji)}
+                          disabled={!canComment}
+                          title={r.mine ? "ยกเลิก reaction" : "กด reaction"}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
+                            r.mine
+                              ? "border-accent bg-accent-soft text-accent"
+                              : "border-border hover:bg-surface-hover"
+                          } ${canComment ? "" : "cursor-default"}`}
+                        >
+                          <span>{r.emoji}</span>
+                          <span className="font-medium">{r.count}</span>
+                        </button>
+                      ))}
+                      {canComment && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPickerFor((p) => (p === c._id ? null : c._id))
+                            }
+                            aria-label="เพิ่ม reaction"
+                            className="flex h-6 w-6 items-center justify-center rounded-full border border-border text-xs text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                          >
+                            +
+                          </button>
+                          {pickerFor === c._id && (
+                            <div className="modal-panel absolute left-0 top-7 z-10 flex gap-1 rounded-full border border-border bg-background p-1 shadow-lg">
+                              {REACTION_EMOJIS.map((e) => (
+                                <button
+                                  key={e}
+                                  type="button"
+                                  onClick={() => react(c._id, e)}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full text-base transition-transform hover:scale-125 motion-reduce:transition-none"
+                                >
+                                  {e}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
                     {(c.canEdit || c.canDelete) && (
                       <div className="flex gap-3 text-xs text-foreground/50">
                         {c.canEdit && (

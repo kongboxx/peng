@@ -5,6 +5,12 @@ import mongoose, { Schema, type Model, type Types } from "mongoose";
  * body เก็บเป็น plain text ก่อน (TipTap JSON เลื่อนไป T5.2).
  * mentions = userId ที่ถูก @ (ต้องเป็นสมาชิกโปรเจกต์) — ใช้ต่อยอด notification (T5.4).
  */
+/** reaction 1 ครั้ง = 1 ผู้ใช้ + 1 อีโมจิ (flat เพื่อ toggle ง่ายด้วย $push/$pull) */
+export interface IReaction {
+  emoji: string;
+  userId: Types.ObjectId;
+}
+
 export interface IComment {
   _id: Types.ObjectId;
   issueId: Types.ObjectId;
@@ -12,6 +18,7 @@ export interface IComment {
   authorId: Types.ObjectId;
   body: string;
   mentions: Types.ObjectId[];
+  reactions: IReaction[];
   editedAt?: Date | null;
   deletedAt?: Date | null;
   createdAt: Date;
@@ -25,6 +32,16 @@ const commentSchema = new Schema<IComment>(
     authorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     body: { type: String, required: true, trim: true, maxlength: 5000 },
     mentions: { type: [Schema.Types.ObjectId], ref: "User", default: [] },
+    reactions: {
+      type: [
+        {
+          _id: false,
+          emoji: { type: String, required: true },
+          userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        },
+      ],
+      default: [],
+    },
     editedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
