@@ -13,6 +13,8 @@ export {
   type IIssueType,
   type IComponent,
   type IVersion,
+  type ICustomFieldDef,
+  type ICustomFieldOption,
 } from "./project.model";
 export { StatusHistory, type IStatusHistory } from "./status-history.model";
 export {
