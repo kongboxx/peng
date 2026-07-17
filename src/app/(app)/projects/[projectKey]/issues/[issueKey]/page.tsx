@@ -15,6 +15,7 @@ import { can } from "@/server/auth/rbac";
 import { ISSUE_LEVEL } from "@/lib/constants";
 import { resolveLocale } from "@/i18n/request";
 import { EditIssueForm } from "@/components/issue/EditIssueForm";
+import type { CustomFieldView } from "@/components/issue/types";
 import { SubtaskChecklist } from "@/components/issue/SubtaskChecklist";
 import { LinksPanel } from "@/components/issue/LinksPanel";
 import { IssueDiscussion } from "@/components/issue/IssueDiscussion";
@@ -59,6 +60,16 @@ export default async function IssueDetailPage({ params }: Props) {
     ? new Date(issue.dueDate).toISOString().slice(0, 10)
     : undefined;
 
+  const customFields: CustomFieldView[] = [...(project.customFields ?? [])]
+    .sort((a, b) => a.order - b.order)
+    .map((f) => ({
+      id: f._id.toString(),
+      name: f.name,
+      type: f.type,
+      required: f.required,
+      options: f.options.map((o) => ({ id: o._id.toString(), label: o.label })),
+    }));
+
   // งานย่อย (D3) — เฉพาะงานระดับ STANDARD (Story/Task/Bug) ที่มี subtask เป็นลูกได้
   const canHaveSubtasks = type?.level === ISSUE_LEVEL.STANDARD;
   const subtasks = canHaveSubtasks
@@ -101,6 +112,8 @@ export default async function IssueDetailPage({ params }: Props) {
         currentUserId={userId}
         currentUserName={nameById.get(userId) ?? "คุณ"}
         canEdit={canEdit}
+        customFields={customFields}
+        customFieldValues={issue.customFields ?? {}}
       >
         {canHaveSubtasks && (
           <SubtaskChecklist

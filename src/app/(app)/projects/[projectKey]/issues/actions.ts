@@ -119,20 +119,21 @@ export async function updateIssueAction(
   const { userId } = await requireUser();
 
   const sp = str(formData, "storyPoints");
-  const input = {
-    summary: str(formData, "summary"),
-    description: str(formData, "description"),
-    priority: str(formData, "priority"),
-    assigneeId: str(formData, "assigneeId") ?? null,
-    storyPoints: sp !== undefined ? Number(sp) : null,
-    labels: parseLabels(formData),
-    // input type=date อยู่ในฟอร์มเสมอ → ว่าง = ผู้ใช้ตั้งใจล้างค่า
-    startDate: str(formData, "startDate") ?? null,
-    dueDate: str(formData, "dueDate") ?? null,
-    version: Number(formData.get("version")),
-  };
-
   try {
+    const { project } = await getProjectForUser(projectKey, userId);
+    const input = {
+      summary: str(formData, "summary"),
+      description: str(formData, "description"),
+      priority: str(formData, "priority"),
+      assigneeId: str(formData, "assigneeId") ?? null,
+      storyPoints: sp !== undefined ? Number(sp) : null,
+      labels: parseLabels(formData),
+      // input type=date อยู่ในฟอร์มเสมอ → ว่าง = ผู้ใช้ตั้งใจล้างค่า
+      startDate: str(formData, "startDate") ?? null,
+      dueDate: str(formData, "dueDate") ?? null,
+      customFields: parseCustomFields(formData, project.customFields ?? []),
+      version: Number(formData.get("version")),
+    };
     await updateIssue(issueKey, input, userId);
   } catch (err) {
     if (isAppError(err)) {

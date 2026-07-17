@@ -8,7 +8,8 @@ import type { FormState } from "@/lib/form";
 import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { RichText } from "@/components/editor/RichText";
 import { WatchersPanel } from "./WatchersPanel";
-import type { PickerOption } from "./types";
+import { CustomFieldInputs } from "./CustomFieldInputs";
+import type { PickerOption, CustomFieldView } from "./types";
 
 const initialState: FormState = {};
 const FORM_ID = "issue-edit";
@@ -44,6 +45,8 @@ export function EditIssueForm({
   currentUserId,
   currentUserName,
   canEdit,
+  customFields,
+  customFieldValues,
   children,
 }: {
   projectKey: string;
@@ -63,6 +66,8 @@ export function EditIssueForm({
   currentUserId: string;
   currentUserName: string;
   canEdit: boolean;
+  customFields: CustomFieldView[];
+  customFieldValues: Record<string, unknown>;
   /** ช่องอภิปราย (comments/activity) — render ในคอลัมน์ซ้าย, อยู่นอก form */
   children?: ReactNode;
 }) {
@@ -204,6 +209,13 @@ export function EditIssueForm({
               className={fieldClass}
             />
           </PanelRow>
+
+          <CustomFieldInputs
+            fields={customFields}
+            values={customFieldValues}
+            disabled={!canEdit}
+            fieldErrors={state.fieldErrors}
+          />
 
           {canEdit ? (
             <button
