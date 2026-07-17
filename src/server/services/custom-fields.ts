@@ -41,11 +41,13 @@ export function validateCustomFields(
     if (opts.partial && !present) continue;
 
     const value = input[id];
+    // whitespace-only ถือว่าว่าง (กัน required ถูกเลี่ยงด้วยช่องว่าง)
+    const trimmed = typeof value === "string" ? value.trim() : value;
     const isEmpty =
-      value === undefined ||
-      value === null ||
-      value === "" ||
-      (Array.isArray(value) && value.length === 0);
+      trimmed === undefined ||
+      trimmed === null ||
+      trimmed === "" ||
+      (Array.isArray(trimmed) && trimmed.length === 0);
 
     if (isEmpty) {
       if (def.required) {

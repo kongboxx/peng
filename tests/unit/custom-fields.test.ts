@@ -83,6 +83,16 @@ describe("validateCustomFields", () => {
     }
   });
 
+  it("enforces required on create when value is whitespace-only", () => {
+    try {
+      validateCustomFields([reqText], { t2: "   " }, { partial: false });
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(isAppError(err)).toBe(true);
+      if (isAppError(err)) expect(err.field).toBe("customFields.t2");
+    }
+  });
+
   it("skips omitted fields on partial update", () => {
     const out = validateCustomFields([reqText], {}, { partial: true });
     expect(out).toEqual({});
@@ -125,5 +135,8 @@ describe("formatCustomFieldValue", () => {
   it("formats checkbox and empty", () => {
     expect(formatCustomFieldValue(checkDef, false)).toBe("ไม่ใช่");
     expect(formatCustomFieldValue(textDef, "")).toBeNull();
+  });
+  it("formats date value as YYYY-MM-DD", () => {
+    expect(formatCustomFieldValue(dateDef, "2026-07-17")).toBe("2026-07-17");
   });
 });
