@@ -85,6 +85,26 @@ body {
   }
 }
 
+/* ---------- slide-over panel entrance (issue detail จากบอร์ด) ---------- */
+@keyframes slide-over-in {
+  from {
+    transform: translateX(2rem);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.slide-over-panel {
+  animation: slide-over-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-over-panel {
+    animation: none;
+  }
+}
+
 /* ---------- rich-text (TipTap / read-only) ---------- */
 .rich-text > * + * {
   margin-top: 0.6em;
