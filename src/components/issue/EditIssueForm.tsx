@@ -5,6 +5,8 @@ import { useActionState, type ReactNode } from "react";
 import { updateIssueAction } from "@/app/(app)/projects/[projectKey]/issues/actions";
 import { PRIORITIES } from "@/lib/constants";
 import type { FormState } from "@/lib/form";
+import { RichTextEditor } from "@/components/editor/RichTextEditor";
+import { RichText } from "@/components/editor/RichText";
 import type { PickerOption } from "./types";
 
 const initialState: FormState = {};
@@ -78,17 +80,18 @@ export function EditIssueForm({
 
         <div className="flex flex-col gap-1.5">
           <h2 className="text-sm font-semibold">รายละเอียด</h2>
-          <textarea
-            form={FORM_ID}
-            name="description"
-            defaultValue={description}
-            rows={6}
-            disabled={!canEdit}
-            placeholder={
-              canEdit ? "เพิ่มรายละเอียดงาน…" : "— ไม่มีรายละเอียด —"
-            }
-            className={`${fieldClass} resize-y leading-relaxed`}
-          />
+          {canEdit ? (
+            <RichTextEditor
+              form={FORM_ID}
+              name="description"
+              defaultValue={description}
+              placeholder="เพิ่มรายละเอียดงาน…"
+            />
+          ) : description ? (
+            <RichText html={description} />
+          ) : (
+            <p className="text-sm text-muted">— ไม่มีรายละเอียด —</p>
+          )}
         </div>
 
         {children}

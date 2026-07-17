@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { createIssueAction } from "@/app/(app)/projects/[projectKey]/issues/actions";
 import { PRIORITIES, DEFAULT_PRIORITY } from "@/lib/constants";
 import type { FormState } from "@/lib/form";
+import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import type { IssueTypeOption, PickerOption } from "./types";
 
 const initialState: FormState = {};
@@ -69,10 +70,10 @@ export function NewIssueForm({
         )}
       </label>
 
-      <label className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-1 text-sm">
         <span>รายละเอียด (ไม่บังคับ)</span>
-        <textarea name="description" rows={4} className={inputClass} />
-      </label>
+        <RichTextEditor name="description" placeholder="เพิ่มรายละเอียดงาน…" />
+      </div>
 
       <div className="flex gap-4">
         <label className="flex flex-1 flex-col gap-1 text-sm">

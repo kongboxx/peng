@@ -18,6 +18,7 @@ import {
   createIssueSchema,
   updateIssueSchema,
 } from "@/server/validation/issue.schema";
+import { sanitizeRichText } from "@/server/lib/richText";
 import { getProjectForUser } from "./project.service";
 import { checkHierarchy } from "./hierarchy";
 import { recordActivity } from "./activity.service";
@@ -144,7 +145,7 @@ export async function createIssue(
     key,
     typeId: new Types.ObjectId(data.typeId),
     summary: data.summary,
-    description: data.description,
+    description: sanitizeRichText(data.description),
     statusId: status._id,
     statusCategory: status.category,
     priority: data.priority,
@@ -233,6 +234,10 @@ export async function updateIssue(
   assertAssigneeIsMember(project, data.assigneeId);
 
   const { version, ...rest } = data;
+  // sanitize rich-text ก่อนเก็บ (กัน XSS จาก client ที่ยิง HTML ตรง ๆ)
+  if (rest.description !== undefined) {
+    rest.description = sanitizeRichText(rest.description);
+  }
   const $set: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rest)) {
     if (v === undefined) continue;
