@@ -30,7 +30,11 @@ export default async function BoardPage({ params }: Props) {
     typeNames[t._id.toString()] = t.name;
   }
   const memberNames: Record<string, string> = {};
-  for (const m of directory) memberNames[m.id] = m.name;
+  const memberImages: Record<string, string | null> = {};
+  for (const m of directory) {
+    memberNames[m.id] = m.name;
+    memberImages[m.id] = m.image;
+  }
 
   const canTransition = can(role, "issue:transition");
   const canCreateIssue = can(role, "issue:write");
@@ -81,6 +85,7 @@ export default async function BoardPage({ params }: Props) {
         typeIcons={typeIcons}
         typeNames={typeNames}
         memberNames={memberNames}
+        memberImages={memberImages}
         canTransition={canTransition}
         canCreateIssue={canCreateIssue}
         defaultTypeId={defaultTypeId}

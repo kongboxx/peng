@@ -16,6 +16,7 @@ import {
 
 import { SavedFilters } from "./SavedFilters";
 import { BulkActionBar, type BulkChanges } from "./BulkActionBar";
+import { Avatar } from "@/components/ui/Avatar";
 import type {
   BoardFilterCriteria,
   SavedFilterView,
@@ -50,6 +51,7 @@ interface Props {
   typeIcons: Record<string, string>;
   typeNames: Record<string, string>;
   memberNames: Record<string, string>;
+  memberImages: Record<string, string | null>;
   canTransition: boolean;
   canCreateIssue: boolean;
   defaultTypeId: string;
@@ -76,6 +78,7 @@ interface Lane {
   label: string;
   icon?: string;
   avatarId?: string;
+  avatarImage?: string | null;
 }
 
 const swimlaneStoreKey = (projectKey: string) =>
@@ -108,6 +111,7 @@ interface FilterOption {
   value: string;
   label: string;
   icon?: string;
+  image?: string | null;
 }
 
 /** dropdown กรองแบบเลือกได้หลายค่า (Type / Label / Priority) */
@@ -186,46 +190,11 @@ function FilterDropdown({
   );
 }
 
-// สีวนสำหรับ avatar / label — เลือกจาก hash ของสตริง ให้คงที่ต่อคน/ป้าย
-const AVATAR_COLORS = [
-  "bg-rose-500",
-  "bg-orange-500",
-  "bg-amber-500",
-  "bg-emerald-600",
-  "bg-teal-600",
-  "bg-sky-600",
-  "bg-indigo-600",
-  "bg-violet-600",
-  "bg-fuchsia-600",
-];
-
+// สี label — เลือกจาก hash ของสตริง ให้คงที่ต่อป้าย (avatar ใช้ shared component)
 function hashCode(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return h;
-}
-
-function avatarColor(id: string): string {
-  return AVATAR_COLORS[hashCode(id) % AVATAR_COLORS.length];
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
-}
-
-function Avatar({ id, name }: { id: string; name: string }) {
-  return (
-    <span
-      className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white ${avatarColor(
-        id,
-      )}`}
-      title={name}
-    >
-      {initials(name)}
-    </span>
-  );
 }
 
 function LabelChip({ label }: { label: string }) {
@@ -261,6 +230,7 @@ function Card({
   icon,
   assigneeId,
   assigneeName,
+  assigneeImage,
   draggable,
   projectKey,
   selectable = false,
@@ -271,6 +241,7 @@ function Card({
   icon?: string;
   assigneeId?: string | null;
   assigneeName?: string;
+  assigneeImage?: string | null;
   draggable: boolean;
   projectKey: string;
   selectable?: boolean;
@@ -343,7 +314,11 @@ function Card({
             title={`Priority: ${card.priority}`}
           />
           {assigneeId && (
-            <Avatar id={assigneeId} name={assigneeName ?? assigneeId} />
+            <Avatar
+              id={assigneeId}
+              name={assigneeName ?? assigneeId}
+              image={assigneeImage}
+            />
           )}
         </span>
       </div>
@@ -573,6 +548,7 @@ function ColumnBody({
   overLimit,
   typeIcons,
   memberNames,
+  memberImages,
   canTransition,
   projectKey,
   selectable,
@@ -586,6 +562,7 @@ function ColumnBody({
   overLimit: boolean;
   typeIcons: Record<string, string>;
   memberNames: Record<string, string>;
+  memberImages: Record<string, string | null>;
   canTransition: boolean;
   projectKey: string;
   selectable: boolean;
@@ -618,6 +595,7 @@ function ColumnBody({
           icon={typeIcons[c.typeId]}
           assigneeId={c.assigneeId}
           assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
+          assigneeImage={c.assigneeId ? memberImages[c.assigneeId] : undefined}
           draggable={canTransition}
           projectKey={projectKey}
           selectable={selectable}
@@ -664,7 +642,7 @@ function LaneHeader({
         <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {lane.avatarId ? (
-        <Avatar id={lane.avatarId} name={lane.label} />
+        <Avatar id={lane.avatarId} name={lane.label} image={lane.avatarImage} />
       ) : lane.icon ? (
         <span className="text-sm">{lane.icon}</span>
       ) : null}
@@ -682,6 +660,7 @@ function Column({
   onSetLimit,
   typeIcons,
   memberNames,
+  memberImages,
   canTransition,
   canCreateIssue,
   projectKey,
@@ -696,6 +675,7 @@ function Column({
   onSetLimit: (limit: number | null) => void;
   typeIcons: Record<string, string>;
   memberNames: Record<string, string>;
+  memberImages: Record<string, string | null>;
   canTransition: boolean;
   canCreateIssue: boolean;
   projectKey: string;
@@ -722,6 +702,7 @@ function Column({
         overLimit={overLimit}
         typeIcons={typeIcons}
         memberNames={memberNames}
+        memberImages={memberImages}
         canTransition={canTransition}
         projectKey={projectKey}
         selectable={selectable}
@@ -803,6 +784,7 @@ export default function BoardClient({
   typeIcons,
   typeNames,
   memberNames,
+  memberImages,
   canTransition,
   canCreateIssue,
   defaultTypeId,
@@ -912,12 +894,13 @@ export default function BoardClient({
     const opts: FilterOption[] = [...ids].map((id) => ({
       value: id,
       label: memberNames[id] ?? id,
+      image: memberImages[id],
     }));
     opts.sort((a, b) => a.label.localeCompare(b.label));
     if (hasUnassigned)
       opts.push({ value: UNASSIGNED, label: "ไม่มีผู้รับผิดชอบ" });
     return opts;
-  }, [allCards, memberNames]);
+  }, [allCards, memberNames, memberImages]);
 
   const typeOptions = useMemo<FilterOption[]>(() => {
     const ids = new Set(allCards.map((c) => c.typeId));
@@ -1005,12 +988,20 @@ export default function BoardClient({
       key: id,
       label: memberNames[id] ?? id,
       avatarId: id,
+      avatarImage: memberImages[id],
     }));
     list.sort((a, b) => a.label.localeCompare(b.label));
     if (hasUnassigned)
       list.push({ key: UNASSIGNED, label: "ไม่มีผู้รับผิดชอบ" });
     return list;
-  }, [swimlane, filteredColumns, typeNames, typeIcons, memberNames]);
+  }, [
+    swimlane,
+    filteredColumns,
+    typeNames,
+    typeIcons,
+    memberNames,
+    memberImages,
+  ]);
 
   function toggle(
     setter: React.Dispatch<React.SetStateAction<Set<string>>>,
@@ -1360,7 +1351,7 @@ export default function BoardClient({
                       ?
                     </span>
                   ) : (
-                    <Avatar id={o.value} name={o.label} />
+                    <Avatar id={o.value} name={o.label} image={o.image} />
                   )}
                 </button>
               );
@@ -1457,6 +1448,7 @@ export default function BoardClient({
                 onSetLimit={(l) => setWipLimit(col._id, l)}
                 typeIcons={typeIcons}
                 memberNames={memberNames}
+                memberImages={memberImages}
                 canTransition={dndEnabled}
                 canCreateIssue={canCreateIssue}
                 projectKey={projectKey}
@@ -1520,6 +1512,7 @@ export default function BoardClient({
                                 overLimit={overLimit}
                                 typeIcons={typeIcons}
                                 memberNames={memberNames}
+                                memberImages={memberImages}
                                 canTransition={dndEnabled}
                                 projectKey={projectKey}
                                 selectable={canCreateIssue}
@@ -1551,6 +1544,11 @@ export default function BoardClient({
               assigneeName={
                 activeCard.assigneeId
                   ? memberNames[activeCard.assigneeId]
+                  : undefined
+              }
+              assigneeImage={
+                activeCard.assigneeId
+                  ? memberImages[activeCard.assigneeId]
                   : undefined
               }
               draggable={false}

@@ -116,13 +116,13 @@ export async function getMemberOptions(
   });
 }
 
-/** ทำเนียบสมาชิก id → ชื่อล้วน (สำหรับ @mention / แสดงชื่อ) */
+/** ทำเนียบสมาชิก id → ชื่อ + รูป (สำหรับ @mention / แสดง avatar) */
 export async function getMemberDirectory(
   project: IProject,
-): Promise<{ id: string; name: string }[]> {
+): Promise<{ id: string; name: string; image: string | null }[]> {
   const ids = project.members.map((m) => m.userId);
   const users = await User.find({ _id: { $in: ids } })
-    .select("email name")
+    .select("email name image")
     .lean();
   const byId = new Map(users.map((u) => [u._id.toString(), u]));
   return project.members.map((m) => {
@@ -130,6 +130,7 @@ export async function getMemberDirectory(
     return {
       id: m.userId.toString(),
       name: u?.name ?? u?.email ?? m.userId.toString(),
+      image: u?.image ?? null,
     };
   });
 }
