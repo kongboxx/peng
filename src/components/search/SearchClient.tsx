@@ -77,13 +77,6 @@ function cfMapFrom(
   );
 }
 
-/** Map → Record สำหรับส่งเทียบ/สร้าง filter */
-function cfRecord(cf: Map<string, Set<string>>): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const [id, set] of cf) if (set.size) out[id] = [...set];
-  return out;
-}
-
 interface Props {
   locale: Locale;
   options: SearchFilterOptions;
