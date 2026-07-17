@@ -68,6 +68,42 @@ const PRIORITY_ORDER = ["Highest", "High", "Medium", "Low", "Lowest"];
 
 const UNASSIGNED = "__unassigned__";
 
+// ── swimlane (แบ่งแถวสไตล์ Jira) + WIP limit ── เก็บใน localStorage ต่อโปรเจกต์
+type SwimlaneKey = "none" | "assignee" | "priority" | "type";
+
+interface Lane {
+  key: string;
+  label: string;
+  icon?: string;
+  avatarId?: string;
+}
+
+const swimlaneStoreKey = (projectKey: string) =>
+  `peng:board:${projectKey}:swimlane`;
+const wipStoreKey = (projectKey: string) => `peng:board:${projectKey}:wip`;
+
+function loadSwimlane(projectKey: string): SwimlaneKey {
+  if (typeof window === "undefined") return "none";
+  const v = window.localStorage.getItem(swimlaneStoreKey(projectKey));
+  return v === "assignee" || v === "priority" || v === "type" ? v : "none";
+}
+
+function loadWip(projectKey: string): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(wipStoreKey(projectKey));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 interface FilterOption {
   value: string;
   label: string;
@@ -409,8 +445,241 @@ function QuickAdd({
   );
 }
 
+/** badge นับการ์ด + ตั้งค่า WIP limit (คลิกเพื่อกำหนด/ล้าง) สไตล์ Jira */
+function WipBadge({
+  count,
+  limit,
+  onSet,
+}: {
+  count: number;
+  limit?: number;
+  onSet: (limit: number | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  function openEditor() {
+    setDraft(limit ? String(limit) : ""); // เริ่มค่าจากลิมิตปัจจุบันทุกครั้งที่เปิด
+    setOpen((o) => !o);
+  }
+
+  const over = limit != null && count > limit;
+
+  function save() {
+    const n = Number.parseInt(draft, 10);
+    onSet(Number.isFinite(n) && n > 0 ? n : null);
+    setOpen(false);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={openEditor}
+        title="ตั้งค่าลิมิต WIP"
+        aria-label={`จำนวนการ์ด ${count}${limit != null ? ` จากลิมิต ${limit}` : ""}`}
+        className={`rounded-full px-2 text-xs font-medium transition-colors ${
+          over
+            ? "bg-red-500 text-white"
+            : "bg-surface-hover text-muted hover:text-foreground"
+        }`}
+      >
+        {limit != null ? `${count}/${limit}` : count}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-border bg-background p-2 shadow-lg">
+          <label className="mb-1 block text-[11px] text-muted">
+            จำกัดจำนวนงาน (WIP)
+          </label>
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              min={1}
+              value={draft}
+              autoFocus
+              placeholder="ไม่จำกัด"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  save();
+                }
+                if (e.key === "Escape") setOpen(false);
+              }}
+              className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm outline-none focus:border-accent"
+            />
+            <button
+              type="button"
+              onClick={save}
+              className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
+            >
+              ตั้ง
+            </button>
+          </div>
+          {limit != null && (
+            <button
+              type="button"
+              onClick={() => {
+                onSet(null);
+                setOpen(false);
+              }}
+              className="mt-1.5 text-[11px] text-muted transition-colors hover:text-foreground"
+            >
+              ล้างลิมิต
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** หัวคอลัมน์ (ชื่อ + WipBadge) — ใช้ทั้งโหมดปกติและแถวหัวของ swimlane */
+function ColumnHeader({
+  name,
+  count,
+  limit,
+  onSetLimit,
+}: {
+  name: string;
+  count: number;
+  limit?: number;
+  onSetLimit: (limit: number | null) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between px-1">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+        {name}
+      </h3>
+      <WipBadge count={count} limit={limit} onSet={onSetLimit} />
+    </div>
+  );
+}
+
+/** ตัวคอลัมน์ (droppable + การ์ด) — droppableId ต่างกันต่อ lane เพื่อไม่ชนกัน */
+function ColumnBody({
+  droppableId,
+  column,
+  cards,
+  overLimit,
+  typeIcons,
+  memberNames,
+  canTransition,
+  projectKey,
+  selectable,
+  selectedIds,
+  onToggleSelect,
+  quickAdd,
+}: {
+  droppableId: string;
+  column: BoardColumn;
+  cards: BoardCard[];
+  overLimit: boolean;
+  typeIcons: Record<string, string>;
+  memberNames: Record<string, string>;
+  canTransition: boolean;
+  projectKey: string;
+  selectable: boolean;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
+  quickAdd?: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: droppableId,
+    data: { column },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-testid="board-column"
+      data-name={column.name}
+      className={`flex min-h-24 flex-col gap-2 rounded-lg border p-2 transition-colors ${
+        isOver
+          ? "border-accent bg-accent-soft"
+          : overLimit
+            ? "border-red-500/50 bg-red-500/5"
+            : "border-border bg-surface"
+      }`}
+    >
+      {cards.map((c) => (
+        <Card
+          key={c._id}
+          card={c}
+          icon={typeIcons[c.typeId]}
+          assigneeId={c.assigneeId}
+          assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
+          draggable={canTransition}
+          projectKey={projectKey}
+          selectable={selectable}
+          selected={selectedIds.has(c._id)}
+          onToggleSelect={onToggleSelect}
+        />
+      ))}
+      {cards.length === 0 && (
+        <p className="px-1 py-3 text-center text-xs text-muted/70">ว่าง</p>
+      )}
+      {quickAdd}
+    </div>
+  );
+}
+
+/** หัว swimlane — คลิกเพื่อพับ/กางแถว พร้อมตัวนับการ์ดในแถว */
+function LaneHeader({
+  lane,
+  count,
+  collapsed,
+  onToggle,
+}: {
+  lane: Lane;
+  count: number;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      className="flex w-full items-center gap-2 rounded-md bg-surface px-2 py-1.5 text-left transition-colors hover:bg-surface-hover"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        className={`h-3.5 w-3.5 text-muted transition-transform ${
+          collapsed ? "-rotate-90" : ""
+        }`}
+      >
+        <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {lane.avatarId ? (
+        <Avatar id={lane.avatarId} name={lane.label} />
+      ) : lane.icon ? (
+        <span className="text-sm">{lane.icon}</span>
+      ) : null}
+      <span className="text-sm font-medium">{lane.label}</span>
+      <span className="rounded-full bg-surface-hover px-2 text-xs text-muted">
+        {count}
+      </span>
+    </button>
+  );
+}
+
 function Column({
   column,
+  wipLimit,
+  onSetLimit,
   typeIcons,
   memberNames,
   canTransition,
@@ -423,6 +692,8 @@ function Column({
   openQuickAddSignal,
 }: {
   column: BoardColumn;
+  wipLimit?: number;
+  onSetLimit: (limit: number | null) => void;
   typeIcons: Record<string, string>;
   memberNames: Record<string, string>;
   canTransition: boolean;
@@ -434,53 +705,37 @@ function Column({
   onToggleSelect: (id: string) => void;
   openQuickAddSignal?: number;
 }) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: column._id,
-    data: { column },
-  });
+  const overLimit = wipLimit != null && column.cards.length > wipLimit;
 
   return (
     <div className="flex w-72 shrink-0 flex-col gap-2">
-      <div className="flex items-center justify-between px-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-          {column.name}
-        </h3>
-        <span className="rounded-full bg-surface-hover px-2 text-xs text-muted">
-          {column.cards.length}
-        </span>
-      </div>
-      <div
-        ref={setNodeRef}
-        data-testid="board-column"
-        data-name={column.name}
-        className={`flex min-h-32 flex-col gap-2 rounded-lg border p-2 transition-colors ${
-          isOver ? "border-accent bg-accent-soft" : "border-border bg-surface"
-        }`}
-      >
-        {column.cards.map((c) => (
-          <Card
-            key={c._id}
-            card={c}
-            icon={typeIcons[c.typeId]}
-            assigneeId={c.assigneeId}
-            assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
-            draggable={canTransition}
-            projectKey={projectKey}
-            selectable={selectable}
-            selected={selectedIds.has(c._id)}
-            onToggleSelect={onToggleSelect}
-          />
-        ))}
-        {column.cards.length === 0 && (
-          <p className="px-1 py-3 text-center text-xs text-muted/70">ว่าง</p>
-        )}
-        {canCreateIssue && (
-          <QuickAdd
-            onCreate={(summary) => onCreate(column, summary)}
-            openSignal={openQuickAddSignal}
-          />
-        )}
-      </div>
+      <ColumnHeader
+        name={column.name}
+        count={column.cards.length}
+        limit={wipLimit}
+        onSetLimit={onSetLimit}
+      />
+      <ColumnBody
+        droppableId={column._id}
+        column={column}
+        cards={column.cards}
+        overLimit={overLimit}
+        typeIcons={typeIcons}
+        memberNames={memberNames}
+        canTransition={canTransition}
+        projectKey={projectKey}
+        selectable={selectable}
+        selectedIds={selectedIds}
+        onToggleSelect={onToggleSelect}
+        quickAdd={
+          canCreateIssue ? (
+            <QuickAdd
+              onCreate={(summary) => onCreate(column, summary)}
+              openSignal={openQuickAddSignal}
+            />
+          ) : undefined
+        }
+      />
     </div>
   );
 }
@@ -565,6 +820,56 @@ export default function BoardClient({
   const searchRef = useRef<HTMLInputElement>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [createSignal, setCreateSignal] = useState(0); // เพิ่มค่าเพื่อสั่งเปิด quick-add คอลัมน์แรก
+
+  // ── swimlane + WIP limit (เก็บใน localStorage) ──
+  const [swimlane, setSwimlane] = useState<SwimlaneKey>("none");
+  const [wip, setWip] = useState<Record<string, number>>({});
+  const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
+
+  // โหลดค่าที่บันทึกไว้หลัง mount (กัน hydration mismatch — server ไม่รู้จัก localStorage)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSwimlane(loadSwimlane(projectKey));
+    setWip(loadWip(projectKey));
+  }, [projectKey]);
+
+  function changeSwimlane(v: SwimlaneKey) {
+    setSwimlane(v);
+    setCollapsedLanes(new Set());
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(swimlaneStoreKey(projectKey), v);
+    }
+  }
+
+  function setWipLimit(colId: string, limit: number | null) {
+    const next = { ...wip };
+    if (limit != null && limit > 0) next[colId] = limit;
+    else delete next[colId];
+    setWip(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(
+        wipStoreKey(projectKey),
+        JSON.stringify(next),
+      );
+    }
+  }
+
+  function toggleLane(key: string) {
+    setCollapsedLanes((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // แถวของการ์ดตาม swimlane ปัจจุบัน
+  function laneKeyOf(card: BoardCard): string {
+    if (swimlane === "assignee") return card.assigneeId ?? UNASSIGNED;
+    if (swimlane === "priority") return card.priority;
+    if (swimlane === "type") return card.typeId;
+    return "";
+  }
 
   const members = useMemo(
     () =>
@@ -670,6 +975,43 @@ export default function BoardClient({
     [columns, text, fAssignee, fType, fLabel, fPriority],
   );
 
+  // แถว swimlane — เอาเฉพาะกลุ่มที่มีการ์ดจริงบนบอร์ด (หลังกรอง)
+  const lanes = useMemo<Lane[]>(() => {
+    if (swimlane === "none") return [];
+    const cards = filteredColumns.flatMap((c) => c.cards);
+    if (swimlane === "priority") {
+      const present = new Set(cards.map((c) => c.priority));
+      return PRIORITY_ORDER.filter((p) => present.has(p)).map((p) => ({
+        key: p,
+        label: p,
+      }));
+    }
+    if (swimlane === "type") {
+      const ids = new Set(cards.map((c) => c.typeId));
+      return [...ids].map((id) => ({
+        key: id,
+        label: typeNames[id] ?? id,
+        icon: typeIcons[id],
+      }));
+    }
+    // assignee
+    const ids = new Set<string>();
+    let hasUnassigned = false;
+    for (const c of cards) {
+      if (c.assigneeId) ids.add(c.assigneeId);
+      else hasUnassigned = true;
+    }
+    const list: Lane[] = [...ids].map((id) => ({
+      key: id,
+      label: memberNames[id] ?? id,
+      avatarId: id,
+    }));
+    list.sort((a, b) => a.label.localeCompare(b.label));
+    if (hasUnassigned)
+      list.push({ key: UNASSIGNED, label: "ไม่มีผู้รับผิดชอบ" });
+    return list;
+  }, [swimlane, filteredColumns, typeNames, typeIcons, memberNames]);
+
   function toggle(
     setter: React.Dispatch<React.SetStateAction<Set<string>>>,
     value: string,
@@ -774,6 +1116,7 @@ export default function BoardClient({
         !!el &&
         (el.tagName === "INPUT" ||
           el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
           el.isContentEditable);
 
       if (e.key === "Escape") {
@@ -898,11 +1241,14 @@ export default function BoardClient({
     if (!over) return;
 
     const cardId = String(active.id);
-    const targetColId = String(over.id);
     const snapshot = columns;
 
+    // droppable id อาจเป็น `${colId}::${laneKey}` ในโหมด swimlane → ใช้ column จาก data แทน
+    const overCol = over.data.current?.column as BoardColumn | undefined;
     const fromCol = findCardColumn(snapshot, cardId);
-    const toCol = snapshot.find((c) => c._id === targetColId);
+    const toCol = overCol
+      ? snapshot.find((c) => c._id === overCol._id)
+      : undefined;
     if (!fromCol || !toCol || fromCol._id === toCol._id) return;
 
     const card = fromCol.cards.find((c) => c._id === cardId)!;
@@ -1052,6 +1398,20 @@ export default function BoardClient({
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            แบ่งแถว
+            <select
+              value={swimlane}
+              onChange={(e) => changeSwimlane(e.target.value as SwimlaneKey)}
+              aria-label="แบ่งแถวการ์ด (swimlane)"
+              className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-accent"
+            >
+              <option value="none">ไม่มี</option>
+              <option value="assignee">ผู้รับผิดชอบ</option>
+              <option value="priority">ความสำคัญ</option>
+              <option value="type">ประเภทงาน</option>
+            </select>
+          </label>
           <SavedFilters
             projectKey={projectKey}
             initial={savedFilters}
@@ -1087,24 +1447,101 @@ export default function BoardClient({
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
       >
-        <div className="flex gap-4 overflow-x-auto pb-4">
-          {filteredColumns.map((col, idx) => (
-            <Column
-              key={col._id}
-              column={col}
-              typeIcons={typeIcons}
-              memberNames={memberNames}
-              canTransition={dndEnabled}
-              canCreateIssue={canCreateIssue}
-              projectKey={projectKey}
-              onCreate={createInColumn}
-              selectable={canCreateIssue}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              openQuickAddSignal={idx === 0 ? createSignal : undefined}
-            />
-          ))}
-        </div>
+        {swimlane === "none" ? (
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {filteredColumns.map((col, idx) => (
+              <Column
+                key={col._id}
+                column={col}
+                wipLimit={wip[col._id]}
+                onSetLimit={(l) => setWipLimit(col._id, l)}
+                typeIcons={typeIcons}
+                memberNames={memberNames}
+                canTransition={dndEnabled}
+                canCreateIssue={canCreateIssue}
+                projectKey={projectKey}
+                onCreate={createInColumn}
+                selectable={canCreateIssue}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                openQuickAddSignal={idx === 0 ? createSignal : undefined}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-x-auto pb-4">
+            {/* แถวหัวคอลัมน์ (ชื่อ + WIP รวมทั้งคอลัมน์) */}
+            <div className="flex w-max gap-4">
+              {filteredColumns.map((col) => (
+                <div key={col._id} className="w-72 shrink-0">
+                  <ColumnHeader
+                    name={col.name}
+                    count={col.cards.length}
+                    limit={wip[col._id]}
+                    onSetLimit={(l) => setWipLimit(col._id, l)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* แต่ละแถว swimlane */}
+            <div className="mt-2 flex flex-col gap-3">
+              {lanes.map((lane) => {
+                const collapsed = collapsedLanes.has(lane.key);
+                const laneCount = filteredColumns.reduce(
+                  (n, col) =>
+                    n +
+                    col.cards.filter((c) => laneKeyOf(c) === lane.key).length,
+                  0,
+                );
+                return (
+                  <div key={lane.key} className="flex w-max flex-col gap-2">
+                    <LaneHeader
+                      lane={lane}
+                      count={laneCount}
+                      collapsed={collapsed}
+                      onToggle={() => toggleLane(lane.key)}
+                    />
+                    {!collapsed && (
+                      <div className="flex gap-4">
+                        {filteredColumns.map((col) => {
+                          const laneCards = col.cards.filter(
+                            (c) => laneKeyOf(c) === lane.key,
+                          );
+                          const limit = wip[col._id];
+                          const overLimit =
+                            limit != null && col.cards.length > limit;
+                          return (
+                            <div key={col._id} className="w-72 shrink-0">
+                              <ColumnBody
+                                droppableId={`${col._id}::${lane.key}`}
+                                column={col}
+                                cards={laneCards}
+                                overLimit={overLimit}
+                                typeIcons={typeIcons}
+                                memberNames={memberNames}
+                                canTransition={dndEnabled}
+                                projectKey={projectKey}
+                                selectable={canCreateIssue}
+                                selectedIds={selectedIds}
+                                onToggleSelect={toggleSelect}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {lanes.length === 0 && (
+                <p className="py-6 text-center text-sm text-muted">
+                  ไม่มีการ์ดให้แสดง
+                </p>
+              )}
+            </div>
+          </div>
+        )}
         <DragOverlay>
           {activeCard ? (
             <Card
