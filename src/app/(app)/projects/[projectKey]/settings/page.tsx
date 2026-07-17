@@ -4,6 +4,10 @@ import { requireUser } from "@/server/auth/session";
 import { getProjectForUser } from "@/server/services/project.service";
 import { roleAtLeast } from "@/server/auth/rbac";
 import { EditProjectForm } from "@/components/project/EditProjectForm";
+import {
+  CustomFieldsManager,
+  type CustomFieldRow,
+} from "@/components/project/CustomFieldsManager";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -14,6 +18,15 @@ export default async function ProjectSettingsPage({ params }: Props) {
   const { userId } = await requireUser();
   const { project, role } = await getProjectForUser(projectKey, userId);
   const canEdit = roleAtLeast(role, "Manager");
+  const customFields: CustomFieldRow[] = [...(project.customFields ?? [])]
+    .sort((a, b) => a.order - b.order)
+    .map((f) => ({
+      id: f._id.toString(),
+      name: f.name,
+      type: f.type,
+      required: f.required,
+      optionCount: f.options.length,
+    }));
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,6 +62,12 @@ export default async function ProjectSettingsPage({ params }: Props) {
           การจัดการสมาชิก/คอมโพเนนต์แบบละเอียดจะเพิ่มในเฟสถัดไป
         </p>
       </section>
+
+      <CustomFieldsManager
+        projectKey={project.key}
+        fields={customFields}
+        canEdit={canEdit}
+      />
     </div>
   );
 }
