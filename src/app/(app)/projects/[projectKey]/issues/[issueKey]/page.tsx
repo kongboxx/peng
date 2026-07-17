@@ -40,26 +40,22 @@ export default async function IssueDetailPage({ params }: Props) {
   const canEdit = can(role, "issue:write");
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link
           href={`/projects/${project.key}`}
-          className="text-sm text-foreground/50 underline"
+          className="text-muted hover:text-foreground hover:underline"
         >
-          ← กลับไปโปรเจกต์ {project.key}
+          {project.key}
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-mono">
-            {issue.key}
-          </span>
-          <span className="text-sm text-foreground/60">
-            {type?.icon} {type?.name}
-          </span>
-          <span className="rounded-full border border-foreground/15 px-2 py-0.5 text-xs">
-            {status?.name}
-          </span>
-        </div>
-        <h1 className="text-2xl font-semibold">{issue.summary}</h1>
+        <span className="text-muted">/</span>
+        <span className="font-mono text-xs text-muted">{issue.key}</span>
+        <span className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-xs">
+          {type?.icon} {type?.name}
+        </span>
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+          {status?.name}
+        </span>
       </div>
 
       <EditIssueForm
@@ -74,17 +70,17 @@ export default async function IssueDetailPage({ params }: Props) {
         labels={issue.labels}
         members={members}
         canEdit={canEdit}
-      />
-
-      <IssueDiscussion
-        issueKey={issue.key}
-        currentUserId={userId}
-        canComment={can(role, "comment:write")}
-        members={directory}
-        initialComments={comments}
-        activity={activity}
-        locale={locale}
-      />
+      >
+        <IssueDiscussion
+          issueKey={issue.key}
+          currentUserId={userId}
+          canComment={can(role, "comment:write")}
+          members={directory}
+          initialComments={comments}
+          activity={activity}
+          locale={locale}
+        />
+      </EditIssueForm>
     </div>
   );
 }

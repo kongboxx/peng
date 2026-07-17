@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 
 import { updateIssueAction } from "@/app/(app)/projects/[projectKey]/issues/actions";
 import { PRIORITIES } from "@/lib/constants";
@@ -8,8 +8,21 @@ import type { FormState } from "@/lib/form";
 import type { PickerOption } from "./types";
 
 const initialState: FormState = {};
-const inputClass =
-  "rounded-md border border-foreground/20 bg-transparent px-3 py-2 outline-none focus:border-foreground/50";
+const FORM_ID = "issue-edit";
+
+const fieldClass =
+  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent disabled:opacity-60";
+
+function PanelRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs font-medium uppercase tracking-wide text-muted">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
 
 export function EditIssueForm({
   projectKey,
@@ -23,6 +36,7 @@ export function EditIssueForm({
   labels,
   members,
   canEdit,
+  children,
 }: {
   projectKey: string;
   issueKey: string;
@@ -35,63 +49,96 @@ export function EditIssueForm({
   labels: string[];
   members: PickerOption[];
   canEdit: boolean;
+  /** ช่องอภิปราย (comments/activity) — render ในคอลัมน์ซ้าย, อยู่นอก form */
+  children?: ReactNode;
 }) {
   const action = updateIssueAction.bind(null, projectKey, issueKey);
   const [state, formAction, pending] = useActionState(action, initialState);
 
   return (
-    <form
-      action={formAction}
-      className="flex max-w-lg flex-col gap-4"
-      noValidate
-    >
-      {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
-      <input type="hidden" name="version" value={version} />
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* ---------- คอลัมน์ซ้าย: หัวข้อ + รายละเอียด + อภิปราย ---------- */}
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <input
+            form={FORM_ID}
+            name="summary"
+            defaultValue={summary}
+            maxLength={255}
+            disabled={!canEdit}
+            aria-label="หัวข้องาน"
+            className="-mx-2 rounded-md border border-transparent px-2 py-1 text-2xl font-semibold outline-none transition-colors hover:border-border focus:border-accent disabled:cursor-default"
+          />
+          {state.fieldErrors?.summary && (
+            <span className="text-xs text-red-600">
+              {state.fieldErrors.summary}
+            </span>
+          )}
+        </div>
 
-      {state.error && (
-        <p
-          role="alert"
-          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {state.error}
-        </p>
-      )}
+        <div className="flex flex-col gap-1.5">
+          <h2 className="text-sm font-semibold">รายละเอียด</h2>
+          <textarea
+            form={FORM_ID}
+            name="description"
+            defaultValue={description}
+            rows={6}
+            disabled={!canEdit}
+            placeholder={
+              canEdit ? "เพิ่มรายละเอียดงาน…" : "— ไม่มีรายละเอียด —"
+            }
+            className={`${fieldClass} resize-y leading-relaxed`}
+          />
+        </div>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span>หัวข้องาน</span>
-        <input
-          name="summary"
-          defaultValue={summary}
-          maxLength={255}
-          disabled={!canEdit}
-          className={inputClass}
-        />
-        {state.fieldErrors?.summary && (
-          <span className="text-xs text-red-600">
-            {state.fieldErrors.summary}
-          </span>
+        {children}
+      </div>
+
+      {/* ---------- คอลัมน์ขวา: แผงข้อมูลงาน (form หลัก) ---------- */}
+      <form
+        id={FORM_ID}
+        action={formAction}
+        noValidate
+        className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 lg:sticky lg:top-6"
+      >
+        {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
+        <input type="hidden" name="version" value={version} />
+
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          ข้อมูลงาน
+        </h2>
+
+        {state.error && (
+          <p
+            role="alert"
+            className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+          >
+            {state.error}
+          </p>
         )}
-      </label>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span>รายละเอียด</span>
-        <textarea
-          name="description"
-          defaultValue={description}
-          rows={4}
-          disabled={!canEdit}
-          className={inputClass}
-        />
-      </label>
+        <PanelRow label="ผู้รับผิดชอบ">
+          <select
+            name="assigneeId"
+            defaultValue={assigneeId ?? ""}
+            disabled={!canEdit}
+            className={fieldClass}
+          >
+            <option value="">— ไม่ระบุ —</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </PanelRow>
 
-      <div className="flex gap-4">
-        <label className="flex flex-1 flex-col gap-1 text-sm">
-          <span>ความสำคัญ</span>
+        <PanelRow label="ความสำคัญ">
           <select
             name="priority"
             defaultValue={priority}
             disabled={!canEdit}
-            className={inputClass}
+            className={fieldClass}
           >
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
@@ -99,61 +146,43 @@ export function EditIssueForm({
               </option>
             ))}
           </select>
-        </label>
+        </PanelRow>
 
-        <label className="flex flex-1 flex-col gap-1 text-sm">
-          <span>Story points</span>
+        <PanelRow label="Story points">
           <input
             name="storyPoints"
             type="number"
             min={0}
             defaultValue={storyPoints ?? ""}
             disabled={!canEdit}
-            className={inputClass}
+            className={fieldClass}
           />
-        </label>
-      </div>
+        </PanelRow>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span>ผู้รับผิดชอบ</span>
-        <select
-          name="assigneeId"
-          defaultValue={assigneeId ?? ""}
-          disabled={!canEdit}
-          className={inputClass}
-        >
-          <option value="">— ไม่ระบุ —</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </label>
+        <PanelRow label="ป้ายกำกับ (คั่นด้วย ,)">
+          <input
+            name="labels"
+            defaultValue={labels.join(", ")}
+            disabled={!canEdit}
+            placeholder="frontend, urgent"
+            className={fieldClass}
+          />
+        </PanelRow>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span>ป้ายกำกับ (คั่นด้วย , )</span>
-        <input
-          name="labels"
-          defaultValue={labels.join(", ")}
-          disabled={!canEdit}
-          className={inputClass}
-        />
-      </label>
-
-      {canEdit ? (
-        <button
-          type="submit"
-          disabled={pending}
-          className="self-start rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
-        >
-          {pending ? "กำลังบันทึก…" : "บันทึก"}
-        </button>
-      ) : (
-        <p className="text-sm text-foreground/50">
-          คุณไม่มีสิทธิ์แก้ไขงานในโปรเจกต์นี้ (Viewer)
-        </p>
-      )}
-    </form>
+        {canEdit ? (
+          <button
+            type="submit"
+            disabled={pending}
+            className="mt-1 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+          >
+            {pending ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
+          </button>
+        ) : (
+          <p className="text-xs text-muted">
+            คุณมีสิทธิ์ดูอย่างเดียว (Viewer) — แก้ไขไม่ได้
+          </p>
+        )}
+      </form>
+    </div>
   );
 }
