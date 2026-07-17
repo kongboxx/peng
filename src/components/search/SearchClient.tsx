@@ -50,6 +50,7 @@ function canonicalParams(
   priority: Set<string>,
   assignee: Set<string>,
   label: Set<string>,
+  cf: Map<string, Set<string>>,
 ): string {
   const p = new URLSearchParams();
   const t = q.trim();
@@ -62,7 +63,25 @@ function canonicalParams(
   add("assignee", assignee);
   add("priority", priority);
   add("label", label);
+  // custom fields — เรียง key คงที่เพื่อให้ canonical เทียบ echo ได้
+  for (const id of [...cf.keys()].sort()) add(`cf_${id}`, cf.get(id)!);
   return p.toString();
+}
+
+/** สร้าง Map<fieldId, Set<values>> จาก initialFilters.customFieldFilters */
+function cfMapFrom(
+  src: Record<string, string[]> | undefined,
+): Map<string, Set<string>> {
+  return new Map(
+    Object.entries(src ?? {}).map(([id, vals]) => [id, new Set(vals)]),
+  );
+}
+
+/** Map → Record สำหรับส่งเทียบ/สร้าง filter */
+function cfRecord(cf: Map<string, Set<string>>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [id, set] of cf) if (set.size) out[id] = [...set];
+  return out;
 }
 
 interface Props {
@@ -211,16 +230,27 @@ export function SearchClient({
   const [label, setLabel] = useState<Set<string>>(
     new Set(initialFilters.labels),
   );
+  const [cf, setCf] = useState<Map<string, Set<string>>>(
+    cfMapFrom(initialFilters.customFieldFilters),
+  );
 
   // URL = query ที่แชร์/บุ๊กมาร์ก/back-forward ได้ (สไตล์ JQL).
   // lastPushed ใช้แยกว่า props ที่เปลี่ยนมาจาก push ของเราเอง (echo) หรือภายนอก
   const lastPushed = useRef(
-    canonicalParams(q, project, status, priority, assignee, label),
+    canonicalParams(q, project, status, priority, assignee, label, cf),
   );
 
   // ผู้ใช้แก้ตัวกรอง → เขียนกลับ URL (debounce)
   useEffect(() => {
-    const qs = canonicalParams(q, project, status, priority, assignee, label);
+    const qs = canonicalParams(
+      q,
+      project,
+      status,
+      priority,
+      assignee,
+      label,
+      cf,
+    );
     if (qs === lastPushed.current) return;
     const t = setTimeout(() => {
       lastPushed.current = qs;
@@ -229,10 +259,11 @@ export function SearchClient({
       });
     }, 250);
     return () => clearTimeout(t);
-  }, [q, project, status, priority, assignee, label, router]);
+  }, [q, project, status, priority, assignee, label, cf, router]);
 
   // URL เปลี่ยนจากภายนอก (ลิงก์ค้นหาขั้นสูง / back-forward) → รับค่าเข้า state
   useEffect(() => {
+    const incomingCf = cfMapFrom(initialFilters.customFieldFilters);
     const incoming = canonicalParams(
       initialFilters.q ?? "",
       new Set(initialFilters.projectKeys),
@@ -240,6 +271,7 @@ export function SearchClient({
       new Set(initialFilters.priorities),
       new Set(initialFilters.assigneeIds),
       new Set(initialFilters.labels),
+      incomingCf,
     );
     if (incoming === lastPushed.current) return; // echo ของ push ตัวเอง — ไม่แตะ state
     lastPushed.current = incoming;
@@ -249,6 +281,7 @@ export function SearchClient({
     setPriority(new Set(initialFilters.priorities));
     setAssignee(new Set(initialFilters.assigneeIds));
     setLabel(new Set(initialFilters.labels));
+    setCf(incomingCf);
   }, [initialFilters]);
 
   const toggle =
@@ -261,8 +294,25 @@ export function SearchClient({
         return next;
       });
 
+  const toggleCf = (fieldId: string) => (value: string) =>
+    setCf((prev) => {
+      const next = new Map(prev);
+      const set = new Set(next.get(fieldId));
+      if (set.has(value)) set.delete(value);
+      else set.add(value);
+      if (set.size) next.set(fieldId, set);
+      else next.delete(fieldId);
+      return next;
+    });
+
+  const cfCount = [...cf.values()].reduce((n, s) => n + s.size, 0);
   const activeCount =
-    project.size + status.size + priority.size + assignee.size + label.size;
+    project.size +
+    status.size +
+    priority.size +
+    assignee.size +
+    label.size +
+    cfCount;
   const hasFilters = activeCount > 0 || q.trim().length > 0;
 
   function clearAll() {
@@ -272,6 +322,7 @@ export function SearchClient({
     setPriority(new Set());
     setAssignee(new Set());
     setLabel(new Set());
+    setCf(new Map());
   }
 
   const projectOptions = useMemo<MenuOption[]>(
@@ -376,6 +427,18 @@ export function SearchClient({
             selected={label}
             onToggle={toggle(setLabel)}
           />
+          {options.customFields.map((f) => (
+            <FilterMenu
+              key={f.id}
+              label={f.name}
+              options={f.options.map((o) => ({
+                value: o.value,
+                label: o.label,
+              }))}
+              selected={cf.get(f.id) ?? new Set()}
+              onToggle={toggleCf(f.id)}
+            />
+          ))}
           {hasFilters && (
             <button
               type="button"
