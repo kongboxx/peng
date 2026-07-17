@@ -217,12 +217,6 @@ export function AppShell({
               </div>
               <div className="mt-0.5 flex flex-col gap-0.5">
                 <NavItem
-                  href={`/projects/${currentProject.key}`}
-                  active={isProjectSub("")}
-                  icon={<FolderIcon />}
-                  label={dict.nav.overview}
-                />
-                <NavItem
                   href={`/projects/${currentProject.key}/roadmap`}
                   active={pathname.startsWith(
                     `/projects/${currentProject.key}/roadmap`,
