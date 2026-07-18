@@ -34,6 +34,20 @@ async function getOrCreateDefaultOrg(firstUserId: IUser["_id"]) {
   }
 }
 
+/**
+ * ผูก user เข้าองค์กร default ถ้ายังไม่มี — idempotent, เรียกซ้ำปลอดภัย.
+ * เรียกจาก registerUser (password) และ NextAuth events.createUser (OAuth)
+ * เพื่อให้ทุกช่องทางล็อกอินได้ defaultOrgId เหมือนกัน.
+ */
+export async function ensureUserOrg(userId: string): Promise<void> {
+  await connectDB();
+  const user = await User.findById(userId);
+  if (!user || user.defaultOrgId) return;
+  const org = await getOrCreateDefaultOrg(user._id);
+  user.defaultOrgId = org._id;
+  await user.save();
+}
+
 export interface RegisteredUser {
   id: string;
   email: string;
@@ -71,9 +85,7 @@ export async function registerUser(
     throw err;
   }
 
-  const org = await getOrCreateDefaultOrg(user._id);
-  user.defaultOrgId = org._id;
-  await user.save();
+  await ensureUserOrg(user._id.toString());
 
   return {
     id: user._id.toString(),
