@@ -1,7 +1,7 @@
 /**
  * ล้างโปรเจกต์ทดสอบขยะ + สร้างโปรเจกต์ตัวอย่าง 1 อันต่อ 1 เทมเพลต
  * เพื่อให้เดโมโชว์ได้ครบทุกรูปแบบ (kanban = PENG อยู่แล้ว).
- * รัน: node --env-file=.env.local --import tsx scripts/seed-samples.ts
+ * รัน: npm run seed:samples
  *
  * ทำอะไร (idempotent — รันซ้ำได้):
  *  1) ลบโปรเจกต์ทิ้งถาวร: KAN, VP, BUGZ + SHOP, SUP (ตัวอย่างเดิม ถ้ามี)
