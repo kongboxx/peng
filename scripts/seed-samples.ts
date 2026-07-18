@@ -27,6 +27,7 @@ import {
 import { createProject } from "@/server/services/project.service";
 import { createIssue } from "@/server/services/issue.service";
 import { transitionIssue } from "@/server/services/transition.service";
+import { createSprint, startSprint } from "@/server/services/sprint.service";
 import type { ProjectTemplateId } from "@/lib/project-templates";
 
 const DEMO_EMAIL = "demo@peng.local";
@@ -51,6 +52,13 @@ interface SampleProject {
   description: string;
   template: ProjectTemplateId;
   issues: SeedIssue[];
+  /** sprint ที่จะเริ่ม (active) พร้อมงานในรอบ — เฉพาะเทมเพลต scrum */
+  activeSprint?: {
+    name: string;
+    goal: string;
+    days: number; // ระยะ sprint (วัน) นับจากวันนี้
+    issueRefs: string[]; // ref ของงานที่อยู่ในรอบนี้ (ที่เหลือคงอยู่ backlog)
+  };
 }
 
 const SAMPLES: SampleProject[] = [
@@ -60,6 +68,12 @@ const SAMPLES: SampleProject[] = [
     description:
       "ตัวอย่างเทมเพลต Scrum — วางแผนงานเป็นรอบ sprint มีขั้นตรวจงาน",
     template: "scrum",
+    activeSprint: {
+      name: "Sprint 1",
+      goal: "เปิดให้ลูกค้าซื้อและจ่ายเงินได้ครบวงจร",
+      days: 10,
+      issueRefs: ["s-cart", "s-pay", "t-gateway", "b-total", "s-search"],
+    },
     issues: [
       {
         ref: "epic-checkout",
@@ -286,8 +300,30 @@ async function seedSample(
     await transitionIssue(created.key, statusId(s.status), actor.userId);
     moved++;
   }
+
+  // เริ่ม sprint (scrum) — ใส่งานที่เลือกลงรอบแล้ว start เพื่อให้บอร์ด scrum มีงานโชว์
+  let sprintNote = "";
+  if (cfg.activeSprint) {
+    const now = new Date();
+    const end = new Date(now.getTime() + cfg.activeSprint.days * 86400000);
+    const sprint = await createSprint(
+      cfg.key,
+      {
+        name: cfg.activeSprint.name,
+        goal: cfg.activeSprint.goal,
+        startDate: now.toISOString(),
+        endDate: end.toISOString(),
+      },
+      actor.userId,
+    );
+    const ids = cfg.activeSprint.issueRefs.map((r) => idByRef.get(r)!.id);
+    await Issue.updateMany({ _id: { $in: ids } }, { sprintId: sprint._id });
+    await startSprint(sprint._id.toString(), actor.userId);
+    sprintNote = `, sprint "${sprint.name}" active (${ids.length} งานในรอบ)`;
+  }
+
   console.log(
-    `  ✅ ${cfg.key} (${cfg.template}) — ${cfg.issues.length} งาน, ย้ายสถานะ ${moved}`,
+    `  ✅ ${cfg.key} (${cfg.template}) — ${cfg.issues.length} งาน, ย้ายสถานะ ${moved}${sprintNote}`,
   );
 }
 

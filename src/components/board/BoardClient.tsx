@@ -11,10 +11,20 @@ import {
   useSensors,
   useDraggable,
   useDroppable,
+  closestCorners,
   type DragStartEvent,
+  type DragOverEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  arrayMove,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
+import type { BoardSprintInfo } from "@/server/services/board.service";
 import { SavedFilters } from "./SavedFilters";
 import { BulkActionBar, type BulkChanges } from "./BulkActionBar";
 import { Avatar } from "@/components/ui/Avatar";
@@ -43,6 +53,7 @@ export interface BoardCard {
   assigneeId: string | null;
   storyPoints: number | null;
   labels: string[];
+  rank: string;
   version: number;
 }
 
@@ -58,6 +69,8 @@ export interface BoardColumn {
 interface Props {
   projectKey: string;
   columns: BoardColumn[];
+  boardType: "kanban" | "scrum";
+  activeSprint: BoardSprintInfo | null;
   typeIcons: Record<string, string>;
   typeNames: Record<string, string>;
   memberNames: Record<string, string>;
@@ -65,6 +78,7 @@ interface Props {
   canTransition: boolean;
   canCreateIssue: boolean;
   canManageColumns: boolean;
+  canManageSprint: boolean;
   defaultTypeId: string;
   savedFilters: SavedFilterView[];
 }
@@ -194,6 +208,19 @@ function FilterDropdown({
   );
 }
 
+/** ป้ายวันคงเหลือของ sprint — nowMs = เวลาปัจจุบัน (null ก่อน mount) */
+function sprintDaysRemainingLabel(
+  nowMs: number | null,
+  endDate: string | null,
+): string | null {
+  if (nowMs === null || !endDate) return null;
+  const days = Math.ceil((new Date(endDate).getTime() - nowMs) / 86400000);
+  if (days > 1) return `เหลือ ${days} วัน`;
+  if (days === 1) return "เหลือ 1 วัน";
+  if (days === 0) return "วันสุดท้าย";
+  return `เลยกำหนด ${Math.abs(days)} วัน`;
+}
+
 // สี label — เลือกจาก hash ของสตริง ให้คงที่ต่อป้าย (avatar ใช้ shared component)
 function hashCode(s: string): number {
   let h = 0;
@@ -229,47 +256,32 @@ function applyChangeToCard(card: BoardCard, changes: BulkChanges): BoardCard {
   return next;
 }
 
-function Card({
-  card,
-  icon,
-  assigneeId,
-  assigneeName,
-  assigneeImage,
-  draggable,
-  projectKey,
-  selectable = false,
-  selected = false,
-  onToggleSelect,
-}: {
+interface CardVisualProps {
   card: BoardCard;
   icon?: string;
   assigneeId?: string | null;
   assigneeName?: string;
   assigneeImage?: string | null;
-  draggable: boolean;
   projectKey: string;
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: card._id,
-    data: { card },
-    disabled: !draggable,
-  });
+}
 
+/** เนื้อการ์ด (ไม่มี dnd) — ใช้ทั้งบนบอร์ดและใน DragOverlay */
+function CardBody({
+  card,
+  icon,
+  assigneeId,
+  assigneeName,
+  assigneeImage,
+  projectKey,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
+}: CardVisualProps) {
   return (
-    <div
-      ref={setNodeRef}
-      data-testid="board-card"
-      data-key={card.key}
-      className={`group relative flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
-        selected ? "border-accent ring-1 ring-accent" : "border-border"
-      } ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${
-        isDragging ? "opacity-40" : ""
-      }`}
-      {...(draggable ? { ...listeners, ...attributes } : {})}
-    >
+    <>
       {selectable && (
         <input
           type="checkbox"
@@ -326,6 +338,70 @@ function Card({
           )}
         </span>
       </div>
+    </>
+  );
+}
+
+const cardShellClass = (selected: boolean, draggable: boolean) =>
+  `group relative flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
+    selected ? "border-accent ring-1 ring-accent" : "border-border"
+  } ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
+
+/** การ์ดโหมดปกติ — sortable: แทรกตำแหน่ง + จัดลำดับในคอลัมน์ได้ (Jira-style) */
+function SortableCard(props: CardVisualProps & { draggable: boolean }) {
+  const { card, selected = false, draggable } = props;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: card._id,
+    data: { card, type: "card" },
+    disabled: !draggable,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-testid="board-card"
+      data-key={card.key}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        // ซ่อนการ์ดต้นทางไว้เป็น "ช่องว่าง" ให้เห็นตำแหน่งที่จะวาง (DragOverlay ตามเมาส์)
+        opacity: isDragging ? 0 : 1,
+      }}
+      className={cardShellClass(selected, draggable)}
+      {...(draggable ? { ...listeners, ...attributes } : {})}
+    >
+      <CardBody {...props} />
+    </div>
+  );
+}
+
+/** การ์ดโหมด swimlane — draggable ธรรมดา (ลากข้ามคอลัมน์เปลี่ยนสถานะ) */
+function DraggableCard(props: CardVisualProps & { draggable: boolean }) {
+  const { card, selected = false, draggable } = props;
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: card._id,
+    data: { card },
+    disabled: !draggable,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-testid="board-card"
+      data-key={card.key}
+      className={`${cardShellClass(selected, draggable)} ${
+        isDragging ? "opacity-40" : ""
+      }`}
+      {...(draggable ? { ...listeners, ...attributes } : {})}
+    >
+      <CardBody {...props} />
     </div>
   );
 }
@@ -708,12 +784,14 @@ function ColumnHeader({
   );
 }
 
-/** ตัวคอลัมน์ (droppable + การ์ด) — droppableId ต่างกันต่อ lane เพื่อไม่ชนกัน */
+/** ตัวคอลัมน์ (droppable + การ์ด) — droppableId ต่างกันต่อ lane เพื่อไม่ชนกัน.
+ *  variant "sortable" (โหมดปกติ) = แทรกตำแหน่ง+จัดลำดับ; "draggable" (swimlane) = ลากข้ามคอลัมน์ */
 function ColumnBody({
   droppableId,
   column,
   cards,
   overLimit,
+  variant,
   typeIcons,
   memberNames,
   memberImages,
@@ -728,6 +806,7 @@ function ColumnBody({
   column: BoardColumn;
   cards: BoardCard[];
   overLimit: boolean;
+  variant: "sortable" | "draggable";
   typeIcons: Record<string, string>;
   memberNames: Record<string, string>;
   memberImages: Record<string, string | null>;
@@ -740,7 +819,26 @@ function ColumnBody({
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: droppableId,
-    data: { column },
+    data: { column, type: "column" },
+  });
+
+  const cardEls = cards.map((c) => {
+    const CardComp = variant === "sortable" ? SortableCard : DraggableCard;
+    return (
+      <CardComp
+        key={c._id}
+        card={c}
+        icon={typeIcons[c.typeId]}
+        assigneeId={c.assigneeId}
+        assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
+        assigneeImage={c.assigneeId ? memberImages[c.assigneeId] : undefined}
+        draggable={canTransition}
+        projectKey={projectKey}
+        selectable={selectable}
+        selected={selectedIds.has(c._id)}
+        onToggleSelect={onToggleSelect}
+      />
+    );
   });
 
   return (
@@ -756,21 +854,16 @@ function ColumnBody({
             : "border-border bg-surface"
       }`}
     >
-      {cards.map((c) => (
-        <Card
-          key={c._id}
-          card={c}
-          icon={typeIcons[c.typeId]}
-          assigneeId={c.assigneeId}
-          assigneeName={c.assigneeId ? memberNames[c.assigneeId] : undefined}
-          assigneeImage={c.assigneeId ? memberImages[c.assigneeId] : undefined}
-          draggable={canTransition}
-          projectKey={projectKey}
-          selectable={selectable}
-          selected={selectedIds.has(c._id)}
-          onToggleSelect={onToggleSelect}
-        />
-      ))}
+      {variant === "sortable" ? (
+        <SortableContext
+          items={cards.map((c) => c._id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {cardEls}
+        </SortableContext>
+      ) : (
+        cardEls
+      )}
       {cards.length === 0 && (
         <p className="px-1 py-3 text-center text-xs text-muted/70">ว่าง</p>
       )}
@@ -871,6 +964,7 @@ function Column({
         column={column}
         cards={column.cards}
         overLimit={overLimit}
+        variant="sortable"
         typeIcons={typeIcons}
         memberNames={memberNames}
         memberImages={memberImages}
@@ -1046,9 +1140,12 @@ function KeyboardHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
+// บอร์ด: scrum กรองตาม sprint active + DnD แบบ Jira (แทรกตำแหน่ง/จัดลำดับด้วย rank)
 export default function BoardClient({
   projectKey,
   columns: initialColumns,
+  boardType,
+  activeSprint,
   typeIcons,
   typeNames,
   memberNames,
@@ -1056,12 +1153,15 @@ export default function BoardClient({
   canTransition,
   canCreateIssue,
   canManageColumns,
+  canManageSprint,
   defaultTypeId,
   savedFilters,
 }: Props) {
   const router = useRouter();
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
+  const [completingSprint, setCompletingSprint] = useState(false);
+  const [confirmComplete, setConfirmComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [colBusy, setColBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -1530,6 +1630,7 @@ export default function BoardClient({
         assigneeId: issue.assigneeId ?? null,
         storyPoints: issue.storyPoints ?? null,
         labels: issue.labels ?? [],
+        rank: issue.rank ?? "",
         version: issue.version,
       };
       setColumns((cols) =>
@@ -1544,80 +1645,228 @@ export default function BoardClient({
     }
   }
 
+  // จำต้นทาง + snapshot ตอนเริ่มลาก (onDragOver ย้ายการ์ดข้ามคอลัมน์ระหว่างลากได้)
+  const dragOriginRef = useRef<{ columnId: string } | null>(null);
+  const dragSnapshotRef = useRef<BoardColumn[] | null>(null);
+
   function onDragStart(e: DragStartEvent) {
-    setActiveCard((e.active.data.current?.card as BoardCard) ?? null);
+    const card = (e.active.data.current?.card as BoardCard) ?? null;
+    setActiveCard(card);
+    const col = findCardColumn(columns, String(e.active.id));
+    dragOriginRef.current = col ? { columnId: col._id } : null;
+    dragSnapshotRef.current = columns;
   }
 
-  async function onDragEnd(e: DragEndEvent) {
-    setActiveCard(null);
+  // ระหว่างลาก (โหมดปกติ): ย้ายการ์ดเข้าคอลัมน์ปลายทางทันที เพื่อให้เห็น "ช่องว่าง" ตำแหน่งที่จะวาง
+  function onDragOver(e: DragOverEvent) {
+    if (swimlane !== "none") return; // swimlane ใช้ path เดิม (จัดการตอน dragEnd)
     const { active, over } = e;
     if (!over) return;
+    const activeId = String(active.id);
+    const overId = String(over.id);
+    if (activeId === overId) return;
 
-    const cardId = String(active.id);
-    const snapshot = columns;
+    setColumns((cols) => {
+      const fromCol = cols.find((c) => c.cards.some((x) => x._id === activeId));
+      if (!fromCol) return cols;
+      const overIsColumn = over.data.current?.type === "column";
+      const toCol = overIsColumn
+        ? cols.find(
+            (c) => c._id === (over.data.current?.column as BoardColumn)._id,
+          )
+        : cols.find((c) => c.cards.some((x) => x._id === overId));
+      if (!toCol || toCol._id === fromCol._id) return cols;
 
-    // droppable id อาจเป็น `${colId}::${laneKey}` ในโหมด swimlane → ใช้ column จาก data แทน
-    const overCol = over.data.current?.column as BoardColumn | undefined;
-    const fromCol = findCardColumn(snapshot, cardId);
-    const toCol = overCol
-      ? snapshot.find((c) => c._id === overCol._id)
-      : undefined;
-    if (!fromCol || !toCol || fromCol._id === toCol._id) return;
-
-    const card = fromCol.cards.find((c) => c._id === cardId)!;
-    const toStatusId = toCol.statusIds[0];
-    if (!toStatusId) return;
-
-    // optimistic move
-    setError(null);
-    setColumns((cols) =>
-      cols.map((c) => {
+      const card = fromCol.cards.find((x) => x._id === activeId)!;
+      const toStatusId = toCol.statusIds[0] ?? card.statusId;
+      let idx = toCol.cards.findIndex((x) => x._id === overId);
+      if (idx === -1) idx = toCol.cards.length; // ปล่อยบนพื้นที่ว่าง → ต่อท้าย
+      return cols.map((c) => {
         if (c._id === fromCol._id) {
-          return { ...c, cards: c.cards.filter((x) => x._id !== cardId) };
+          return { ...c, cards: c.cards.filter((x) => x._id !== activeId) };
         }
         if (c._id === toCol._id) {
-          return {
-            ...c,
-            cards: [...c.cards, { ...card, statusId: toStatusId }],
-          };
+          const next = [...c.cards];
+          next.splice(idx, 0, { ...card, statusId: toStatusId });
+          return { ...c, cards: next };
         }
         return c;
-      }),
-    );
+      });
+    });
+  }
 
+  /** ยิง API + sync ค่าที่ server คืน; ล้มเหลว → revert เป็น snapshot ก่อนลาก */
+  async function persistCardMove(
+    card: BoardCard,
+    body: Record<string, unknown>,
+    endpoint: "transitions" | "rank",
+    snapshot: BoardColumn[],
+  ) {
+    setError(null);
     try {
-      const res = await fetch(`/api/issues/${card.key}/transitions`, {
-        method: "POST",
+      const res = await fetch(`/api/issues/${card.key}/${endpoint}`, {
+        method: endpoint === "transitions" ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          toStatusId,
-          expectedVersion: card.version,
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(
-          body?.error?.message ?? "ย้ายสถานะไม่สำเร็จ กรุณาลองใหม่",
-        );
+        const b = await res.json().catch(() => null);
+        throw new Error(b?.error?.message ?? "ย้ายการ์ดไม่สำเร็จ กรุณาลองใหม่");
       }
       const { issue } = await res.json();
-      // sync version + statusId ที่ server คืน (กัน optimistic-lock ครั้งถัดไป)
       setColumns((cols) =>
         cols.map((c) => ({
           ...c,
           cards: c.cards.map((x) =>
-            x._id === cardId
-              ? { ...x, version: issue.version, statusId: issue.statusId }
+            x._id === card._id
+              ? {
+                  ...x,
+                  rank: issue.rank ?? x.rank,
+                  version: issue.version ?? x.version,
+                  statusId: issue.statusId ?? x.statusId,
+                }
               : x,
           ),
         })),
       );
     } catch (err) {
-      // revert
       setColumns(snapshot);
       setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
     }
   }
+
+  async function onDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    setActiveCard(null);
+    const origin = dragOriginRef.current;
+    const snapshot = dragSnapshotRef.current ?? columns;
+    dragOriginRef.current = null;
+    dragSnapshotRef.current = null;
+
+    const activeId = String(active.id);
+    // ปล่อยนอกเป้า → revert การย้ายชั่วคราวจาก onDragOver
+    if (!over) {
+      setColumns(snapshot);
+      return;
+    }
+
+    // ── โหมด swimlane: ลากข้ามคอลัมน์เปลี่ยนสถานะ (ไม่จัดลำดับในคอลัมน์) ──
+    if (swimlane !== "none") {
+      const overCol = over.data.current?.column as BoardColumn | undefined;
+      const fromCol = findCardColumn(snapshot, activeId);
+      const toCol = overCol
+        ? snapshot.find((c) => c._id === overCol._id)
+        : undefined;
+      if (!fromCol || !toCol || fromCol._id === toCol._id) return;
+      const card = fromCol.cards.find((c) => c._id === activeId)!;
+      const toStatusId = toCol.statusIds[0];
+      if (!toStatusId) return;
+      setColumns((cols) =>
+        cols.map((c) => {
+          if (c._id === fromCol._id) {
+            return { ...c, cards: c.cards.filter((x) => x._id !== activeId) };
+          }
+          if (c._id === toCol._id) {
+            return {
+              ...c,
+              cards: [...c.cards, { ...card, statusId: toStatusId }],
+            };
+          }
+          return c;
+        }),
+      );
+      await persistCardMove(
+        card,
+        { toStatusId, expectedVersion: card.version },
+        "transitions",
+        snapshot,
+      );
+      return;
+    }
+
+    // ── โหมดปกติ (sortable): จัดลำดับในคอลัมน์ปลายทางให้ตรงตำแหน่งที่ปล่อย ──
+    const overId = String(over.id);
+    let finalColumns = columns;
+    const col = findCardColumn(columns, activeId);
+    if (col) {
+      const oldIndex = col.cards.findIndex((c) => c._id === activeId);
+      let newIndex = col.cards.findIndex((c) => c._id === overId);
+      if (newIndex === -1) newIndex = col.cards.length - 1;
+      if (newIndex >= 0 && newIndex !== oldIndex) {
+        const reordered = arrayMove(col.cards, oldIndex, newIndex);
+        finalColumns = columns.map((c) =>
+          c._id === col._id ? { ...c, cards: reordered } : c,
+        );
+        setColumns(finalColumns);
+      }
+    }
+
+    const finalCol = findCardColumn(finalColumns, activeId);
+    if (!finalCol || !origin) return;
+    const idx = finalCol.cards.findIndex((c) => c._id === activeId);
+    const card = finalCol.cards[idx];
+    const prevRank = finalCol.cards[idx - 1]?.rank ?? null;
+    const nextRank = finalCol.cards[idx + 1]?.rank ?? null;
+    const crossColumn = finalCol._id !== origin.columnId;
+
+    // ปล่อยที่เดิม (คอลัมน์เดิม + เพื่อนบ้านเดิม) → ไม่ต้องยิง
+    if (!crossColumn) {
+      const originCol = snapshot.find((c) => c._id === origin.columnId);
+      const oIdx = originCol?.cards.findIndex((c) => c._id === activeId) ?? -1;
+      const oPrev = originCol?.cards[oIdx - 1]?.rank ?? null;
+      const oNext = originCol?.cards[oIdx + 1]?.rank ?? null;
+      if (oPrev === prevRank && oNext === nextRank) return;
+    }
+
+    if (crossColumn) {
+      const toStatusId = finalCol.statusIds[0];
+      await persistCardMove(
+        card,
+        { toStatusId, expectedVersion: card.version, prevRank, nextRank },
+        "transitions",
+        snapshot,
+      );
+    } else {
+      await persistCardMove(card, { prevRank, nextRank }, "rank", snapshot);
+    }
+  }
+
+  // ปิด sprint ที่ active → งานค้างกลับ backlog แล้ว refresh (บอร์ดจะว่างจนเริ่ม sprint ใหม่)
+  async function completeSprintNow() {
+    if (!activeSprint || completingSprint) return;
+    setCompletingSprint(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/sprints/${activeSprint._id}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moveUnfinishedTo: "backlog" }),
+      });
+      if (!res.ok) {
+        const b = await res.json().catch(() => null);
+        throw new Error(b?.error?.message ?? "ปิด Sprint ไม่สำเร็จ");
+      }
+      setConfirmComplete(false);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
+    } finally {
+      setCompletingSprint(false);
+    }
+  }
+
+  const scrumNoSprint = boardType === "scrum" && !activeSprint;
+
+  // เวลาปัจจุบันเก็บครั้งเดียวหลัง mount (เลี่ยง Date.now ตอน render + hydration mismatch)
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNowMs(Date.now());
+  }, []);
+  const sprintDaysLabel = sprintDaysRemainingLabel(
+    nowMs,
+    activeSprint?.endDate ?? null,
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -1627,265 +1876,378 @@ export default function BoardClient({
         </div>
       )}
 
-      {/* ── แถบกรอง (C-filter) ── */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" strokeLinecap="round" />
-          </svg>
-          <input
-            ref={searchRef}
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="กรองการ์ดในบอร์ด… (กด /)"
-            aria-label="กรองการ์ดในบอร์ด"
-            className="w-56 rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm outline-none transition-colors focus:border-accent"
-          />
-        </div>
-
-        {assigneeOptions.length > 0 && (
-          <div className="flex items-center gap-1">
-            {assigneeOptions.map((o) => {
-              const on = fAssignee.has(o.value);
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  title={o.label}
-                  aria-pressed={on}
-                  onClick={() => toggle(setFAssignee, o.value)}
-                  className={`rounded-full transition-all ${
-                    on
-                      ? "ring-2 ring-accent ring-offset-1 ring-offset-background"
-                      : "opacity-80 hover:opacity-100"
-                  }`}
-                >
-                  {o.value === UNASSIGNED ? (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-muted text-[10px] text-muted">
-                      ?
-                    </span>
-                  ) : (
-                    <Avatar id={o.value} name={o.label} image={o.image} />
-                  )}
-                </button>
-              );
-            })}
+      {/* ── หัว Sprint (บอร์ด scrum ที่มี sprint กำลังทำ) ── */}
+      {boardType === "scrum" && activeSprint && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-2.5">
+          <span className="flex h-6 items-center rounded-full bg-green-500/15 px-2 text-xs font-medium text-green-600 dark:text-green-400">
+            ● กำลังทำ
+          </span>
+          <div className="flex flex-col">
+            <span className="text-sm font-semibold">{activeSprint.name}</span>
+            {activeSprint.goal && (
+              <span className="text-xs text-muted">🎯 {activeSprint.goal}</span>
+            )}
           </div>
-        )}
-
-        <FilterDropdown
-          label="ประเภท"
-          options={typeOptions}
-          selected={fType}
-          onToggle={(v) => toggle(setFType, v)}
-        />
-        <FilterDropdown
-          label="ป้าย"
-          options={labelOptions}
-          selected={fLabel}
-          onToggle={(v) => toggle(setFLabel, v)}
-        />
-        <FilterDropdown
-          label="ความสำคัญ"
-          options={priorityOptions}
-          selected={fPriority}
-          onToggle={(v) => toggle(setFPriority, v)}
-        />
-
-        {hasFilter && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="rounded-md px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+          {sprintDaysLabel && (
+            <span className="rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">
+              ⏳ {sprintDaysLabel}
+            </span>
+          )}
+          <Link
+            href={`/projects/${projectKey}/backlog`}
+            className="text-xs text-accent hover:underline"
           >
-            ล้างตัวกรอง
-          </button>
-        )}
-
-        <div className="ml-auto flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-muted">
-            แบ่งแถว
-            <select
-              value={swimlane}
-              onChange={(e) => changeSwimlane(e.target.value as SwimlaneKey)}
-              aria-label="แบ่งแถวการ์ด (swimlane)"
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-accent"
+            จัดการ Backlog →
+          </Link>
+          {canManageSprint && (
+            <button
+              type="button"
+              onClick={() => setConfirmComplete(true)}
+              className="ml-auto rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-surface-hover"
             >
-              <option value="none">ไม่มี</option>
-              <option value="assignee">ผู้รับผิดชอบ</option>
-              <option value="priority">ความสำคัญ</option>
-              <option value="type">ประเภทงาน</option>
-            </select>
-          </label>
-          <SavedFilters
-            projectKey={projectKey}
-            initial={savedFilters}
-            current={currentCriteria}
-            hasActiveFilter={hasFilter}
-            onApply={applyCriteria}
-          />
-          <button
-            type="button"
-            onClick={() => setShowHelp(true)}
-            title="แป้นพิมพ์ลัด (?)"
-            aria-label="แป้นพิมพ์ลัด"
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-sm font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-          >
-            ?
-          </button>
+              ปิด Sprint
+            </button>
+          )}
         </div>
-      </div>
-
-      {canCreateIssue && selectedIds.size > 0 && (
-        <BulkActionBar
-          count={selectedIds.size}
-          members={members}
-          busy={bulkBusy}
-          onApply={applyBulk}
-          onClear={clearSelection}
-        />
       )}
 
-      <DndContext
-        id="peng-board-dnd"
-        sensors={sensors}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      >
-        {swimlane === "none" ? (
-          <div className="flex gap-4 overflow-x-auto pb-4">
-            {filteredColumns.map((col, i) => (
-              <Column
-                key={col._id}
-                column={col}
-                wipLimit={col.wipLimit ?? undefined}
-                onSetLimit={(l) => setWipLimit(col._id, l)}
-                typeIcons={typeIcons}
-                memberNames={memberNames}
-                memberImages={memberImages}
-                canTransition={dndEnabled}
-                canCreateIssue={canCreateIssue}
-                projectKey={projectKey}
-                onCreate={createInColumn}
-                selectable={canCreateIssue}
-                selectedIds={selectedIds}
-                onToggleSelect={toggleSelect}
-                manage={columnManage(col._id, i)}
+      {/* ── บอร์ด scrum ที่ยังไม่เริ่ม sprint → พาไปเริ่มที่ Backlog ── */}
+      {scrumNoSprint && (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-surface px-6 py-16 text-center">
+          <span className="text-4xl">🏃</span>
+          <h2 className="text-base font-semibold">
+            ยังไม่มี Sprint ที่กำลังทำ
+          </h2>
+          <p className="max-w-sm text-sm text-muted">
+            บอร์ด Scrum จะแสดงเฉพาะงานใน sprint ที่เริ่มแล้ว — ไปที่ Backlog
+            เพื่อวางแผนงานลง sprint แล้วกด &ldquo;เริ่ม Sprint&rdquo;
+          </p>
+          <Link
+            href={`/projects/${projectKey}/backlog`}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+          >
+            ไปที่ Backlog
+          </Link>
+        </div>
+      )}
+
+      {!scrumNoSprint && (
+        <>
+          {/* ── แถบกรอง (C-filter) ── */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={searchRef}
+                type="search"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="กรองการ์ดในบอร์ด… (กด /)"
+                aria-label="กรองการ์ดในบอร์ด"
+                className="w-56 rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm outline-none transition-colors focus:border-accent"
               />
-            ))}
-            {canManageColumns && <AddColumn busy={colBusy} onAdd={addColumn} />}
+            </div>
+
+            {assigneeOptions.length > 0 && (
+              <div className="flex items-center gap-1">
+                {assigneeOptions.map((o) => {
+                  const on = fAssignee.has(o.value);
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      title={o.label}
+                      aria-pressed={on}
+                      onClick={() => toggle(setFAssignee, o.value)}
+                      className={`rounded-full transition-all ${
+                        on
+                          ? "ring-2 ring-accent ring-offset-1 ring-offset-background"
+                          : "opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      {o.value === UNASSIGNED ? (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-muted text-[10px] text-muted">
+                          ?
+                        </span>
+                      ) : (
+                        <Avatar id={o.value} name={o.label} image={o.image} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <FilterDropdown
+              label="ประเภท"
+              options={typeOptions}
+              selected={fType}
+              onToggle={(v) => toggle(setFType, v)}
+            />
+            <FilterDropdown
+              label="ป้าย"
+              options={labelOptions}
+              selected={fLabel}
+              onToggle={(v) => toggle(setFLabel, v)}
+            />
+            <FilterDropdown
+              label="ความสำคัญ"
+              options={priorityOptions}
+              selected={fPriority}
+              onToggle={(v) => toggle(setFPriority, v)}
+            />
+
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-md px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+
+            <div className="ml-auto flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-muted">
+                แบ่งแถว
+                <select
+                  value={swimlane}
+                  onChange={(e) =>
+                    changeSwimlane(e.target.value as SwimlaneKey)
+                  }
+                  aria-label="แบ่งแถวการ์ด (swimlane)"
+                  className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-accent"
+                >
+                  <option value="none">ไม่มี</option>
+                  <option value="assignee">ผู้รับผิดชอบ</option>
+                  <option value="priority">ความสำคัญ</option>
+                  <option value="type">ประเภทงาน</option>
+                </select>
+              </label>
+              <SavedFilters
+                projectKey={projectKey}
+                initial={savedFilters}
+                current={currentCriteria}
+                hasActiveFilter={hasFilter}
+                onApply={applyCriteria}
+              />
+              <button
+                type="button"
+                onClick={() => setShowHelp(true)}
+                title="แป้นพิมพ์ลัด (?)"
+                aria-label="แป้นพิมพ์ลัด"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-sm font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+              >
+                ?
+              </button>
+            </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto pb-4">
-            {/* แถวหัวคอลัมน์ (ชื่อ + WIP รวมทั้งคอลัมน์) */}
-            <div className="flex w-max gap-4">
-              {filteredColumns.map((col, i) => (
-                <div key={col._id} className="w-72 shrink-0">
-                  <ColumnHeader
-                    name={col.name}
-                    count={col.cards.length}
-                    limit={col.wipLimit ?? undefined}
+
+          {canCreateIssue && selectedIds.size > 0 && (
+            <BulkActionBar
+              count={selectedIds.size}
+              members={members}
+              busy={bulkBusy}
+              onApply={applyBulk}
+              onClear={clearSelection}
+            />
+          )}
+
+          <DndContext
+            id="peng-board-dnd"
+            sensors={sensors}
+            collisionDetection={closestCorners}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+          >
+            {swimlane === "none" ? (
+              <div className="flex gap-4 overflow-x-auto pb-4">
+                {filteredColumns.map((col, i) => (
+                  <Column
+                    key={col._id}
+                    column={col}
+                    wipLimit={col.wipLimit ?? undefined}
                     onSetLimit={(l) => setWipLimit(col._id, l)}
+                    typeIcons={typeIcons}
+                    memberNames={memberNames}
+                    memberImages={memberImages}
+                    canTransition={dndEnabled}
+                    canCreateIssue={canCreateIssue}
+                    projectKey={projectKey}
+                    onCreate={createInColumn}
+                    selectable={canCreateIssue}
+                    selectedIds={selectedIds}
+                    onToggleSelect={toggleSelect}
                     manage={columnManage(col._id, i)}
                   />
+                ))}
+                {canManageColumns && (
+                  <AddColumn busy={colBusy} onAdd={addColumn} />
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto pb-4">
+                {/* แถวหัวคอลัมน์ (ชื่อ + WIP รวมทั้งคอลัมน์) */}
+                <div className="flex w-max gap-4">
+                  {filteredColumns.map((col, i) => (
+                    <div key={col._id} className="w-72 shrink-0">
+                      <ColumnHeader
+                        name={col.name}
+                        count={col.cards.length}
+                        limit={col.wipLimit ?? undefined}
+                        onSetLimit={(l) => setWipLimit(col._id, l)}
+                        manage={columnManage(col._id, i)}
+                      />
+                    </div>
+                  ))}
+                  {canManageColumns && (
+                    <AddColumn busy={colBusy} onAdd={addColumn} />
+                  )}
                 </div>
-              ))}
-              {canManageColumns && (
-                <AddColumn busy={colBusy} onAdd={addColumn} />
-              )}
-            </div>
 
-            {/* แต่ละแถว swimlane */}
-            <div className="mt-2 flex flex-col gap-3">
-              {lanes.map((lane) => {
-                const collapsed = collapsedLanes.has(lane.key);
-                const laneCount = filteredColumns.reduce(
-                  (n, col) =>
-                    n +
-                    col.cards.filter((c) => laneKeyOf(c) === lane.key).length,
-                  0,
-                );
-                return (
-                  <div key={lane.key} className="flex w-max flex-col gap-2">
-                    <LaneHeader
-                      lane={lane}
-                      count={laneCount}
-                      collapsed={collapsed}
-                      onToggle={() => toggleLane(lane.key)}
-                    />
-                    {!collapsed && (
-                      <div className="flex gap-4">
-                        {filteredColumns.map((col) => {
-                          const laneCards = col.cards.filter(
-                            (c) => laneKeyOf(c) === lane.key,
-                          );
-                          const limit = col.wipLimit ?? undefined;
-                          const overLimit =
-                            limit != null && col.cards.length > limit;
-                          return (
-                            <div key={col._id} className="w-72 shrink-0">
-                              <ColumnBody
-                                droppableId={`${col._id}::${lane.key}`}
-                                column={col}
-                                cards={laneCards}
-                                overLimit={overLimit}
-                                typeIcons={typeIcons}
-                                memberNames={memberNames}
-                                memberImages={memberImages}
-                                canTransition={dndEnabled}
-                                projectKey={projectKey}
-                                selectable={canCreateIssue}
-                                selectedIds={selectedIds}
-                                onToggleSelect={toggleSelect}
-                              />
-                            </div>
-                          );
-                        })}
+                {/* แต่ละแถว swimlane */}
+                <div className="mt-2 flex flex-col gap-3">
+                  {lanes.map((lane) => {
+                    const collapsed = collapsedLanes.has(lane.key);
+                    const laneCount = filteredColumns.reduce(
+                      (n, col) =>
+                        n +
+                        col.cards.filter((c) => laneKeyOf(c) === lane.key)
+                          .length,
+                      0,
+                    );
+                    return (
+                      <div key={lane.key} className="flex w-max flex-col gap-2">
+                        <LaneHeader
+                          lane={lane}
+                          count={laneCount}
+                          collapsed={collapsed}
+                          onToggle={() => toggleLane(lane.key)}
+                        />
+                        {!collapsed && (
+                          <div className="flex gap-4">
+                            {filteredColumns.map((col) => {
+                              const laneCards = col.cards.filter(
+                                (c) => laneKeyOf(c) === lane.key,
+                              );
+                              const limit = col.wipLimit ?? undefined;
+                              const overLimit =
+                                limit != null && col.cards.length > limit;
+                              return (
+                                <div key={col._id} className="w-72 shrink-0">
+                                  <ColumnBody
+                                    droppableId={`${col._id}::${lane.key}`}
+                                    column={col}
+                                    cards={laneCards}
+                                    overLimit={overLimit}
+                                    variant="draggable"
+                                    typeIcons={typeIcons}
+                                    memberNames={memberNames}
+                                    memberImages={memberImages}
+                                    canTransition={dndEnabled}
+                                    projectKey={projectKey}
+                                    selectable={canCreateIssue}
+                                    selectedIds={selectedIds}
+                                    onToggleSelect={toggleSelect}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-              {lanes.length === 0 && (
-                <p className="py-6 text-center text-sm text-muted">
-                  ไม่มีการ์ดให้แสดง
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        <DragOverlay>
-          {activeCard ? (
-            <Card
-              card={activeCard}
-              icon={typeIcons[activeCard.typeId]}
-              assigneeId={activeCard.assigneeId}
-              assigneeName={
-                activeCard.assigneeId
-                  ? memberNames[activeCard.assigneeId]
-                  : undefined
-              }
-              assigneeImage={
-                activeCard.assigneeId
-                  ? memberImages[activeCard.assigneeId]
-                  : undefined
-              }
-              draggable={false}
-              projectKey={projectKey}
-            />
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+                    );
+                  })}
+                  {lanes.length === 0 && (
+                    <p className="py-6 text-center text-sm text-muted">
+                      ไม่มีการ์ดให้แสดง
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            <DragOverlay dropAnimation={{ duration: 180, easing: "ease" }}>
+              {activeCard ? (
+                <div
+                  className={`${cardShellClass(false, false)} rotate-3 cursor-grabbing shadow-xl ring-1 ring-accent/40`}
+                >
+                  <CardBody
+                    card={activeCard}
+                    icon={typeIcons[activeCard.typeId]}
+                    assigneeId={activeCard.assigneeId}
+                    assigneeName={
+                      activeCard.assigneeId
+                        ? memberNames[activeCard.assigneeId]
+                        : undefined
+                    }
+                    assigneeImage={
+                      activeCard.assigneeId
+                        ? memberImages[activeCard.assigneeId]
+                        : undefined
+                    }
+                    projectKey={projectKey}
+                  />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        </>
+      )}
 
       {showHelp && <KeyboardHelp onClose={() => setShowHelp(false)} />}
+
+      {confirmComplete && activeSprint && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ยืนยันการปิด Sprint"
+          onClick={() => !completingSprint && setConfirmComplete(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-border bg-background p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-sm font-semibold">ปิด Sprint</h2>
+            <p className="mt-2 text-sm text-muted">
+              ปิด{" "}
+              <span className="font-medium text-foreground">
+                “{activeSprint.name}”
+              </span>{" "}
+              ใช่ไหม? งานที่ยังไม่เสร็จจะถูกย้ายกลับไป Backlog
+              และบอร์ดจะว่างจนกว่าจะเริ่ม sprint ใหม่
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={completingSprint}
+                onClick={() => setConfirmComplete(false)}
+                className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={completingSprint}
+                onClick={() => void completeSprintNow()}
+                className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
+              >
+                {completingSprint ? "กำลังปิด…" : "ปิด Sprint"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pendingDelete && (
         <div

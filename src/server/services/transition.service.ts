@@ -10,6 +10,7 @@ import {
   isTransitionAllowed,
   resolveTransitionEffect,
 } from "./transition.rules";
+import { rankBetween } from "./rank.service";
 
 /** โหลด project ของ issue + role ของ user */
 async function resolveProjectRole(issue: IIssue, userId: string) {
@@ -39,7 +40,13 @@ export async function transitionIssue(
   issueKey: string,
   toStatusId: string,
   userId: string,
-  opts: { expectedVersion?: number; resolution?: string } = {},
+  opts: {
+    expectedVersion?: number;
+    resolution?: string;
+    /** ลากบนบอร์ดข้ามคอลัมน์ + จัดลำดับตำแหน่งพร้อมกัน (Jira-style) — rank เพื่อนบ้านปลายทาง */
+    prevRank?: string | null;
+    nextRank?: string | null;
+  } = {},
 ): Promise<IIssue> {
   if (!Types.ObjectId.isValid(toStatusId)) {
     throw errors.validation("รหัสสถานะไม่ถูกต้อง", "toStatusId");
@@ -89,6 +96,16 @@ export async function transitionIssue(
     resolution: effect.resolution,
     resolvedAt: effect.resolvedAt,
   };
+
+  // จัดลำดับตำแหน่งในคอลัมน์ปลายทางพร้อมกับย้ายสถานะ (ลากบนบอร์ดแบบ Jira).
+  // rank เพื่อนบ้านไม่ valid (prev ≥ next) → ข้าม ไม่ให้ทั้ง transition ล้ม
+  if (opts.prevRank !== undefined || opts.nextRank !== undefined) {
+    try {
+      set.rank = rankBetween(opts.prevRank ?? null, opts.nextRank ?? null);
+    } catch {
+      /* คง rank เดิม */
+    }
+  }
 
   const filter: Record<string, unknown> = {
     _id: issue._id,

@@ -4,10 +4,12 @@ import {
   Board,
   Issue,
   Project,
+  Sprint,
   type IBoard,
   type IBoardColumn,
   type IIssue,
   type IProject,
+  type ISprint,
   type IStatus,
   type ITransition,
 } from "@/server/models";
@@ -65,6 +67,7 @@ export interface BoardCard {
   assigneeId: string | null;
   storyPoints: number | null;
   labels: string[];
+  rank: string;
   version: number;
 }
 
@@ -77,10 +80,22 @@ export interface BoardColumnView {
   cards: BoardCard[];
 }
 
+/** ข้อมูล sprint ที่กำลัง active (เฉพาะบอร์ด scrum) — null ถ้าไม่มี */
+export interface BoardSprintInfo {
+  _id: string;
+  name: string;
+  goal: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
 export interface BoardView {
   boardId: string;
   projectKey: string;
   role: string;
+  boardType: "kanban" | "scrum";
+  /** sprint ที่ active (บอร์ด scrum เท่านั้น) — null = ยังไม่ได้เริ่ม sprint */
+  activeSprint: BoardSprintInfo | null;
   columns: BoardColumnView[];
 }
 
@@ -96,9 +111,13 @@ function toCard(i: IIssue): BoardCard {
     assigneeId: i.assigneeId ? i.assigneeId.toString() : null,
     storyPoints: i.storyPoints ?? null,
     labels: i.labels ?? [],
+    rank: i.rank ?? "",
     version: i.version,
   };
 }
+
+const byRank = (a: BoardCard, b: BoardCard) =>
+  a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0;
 
 /**
  * ข้อมูลบอร์ดพร้อมการ์ดจัดกลุ่มตามคอลัมน์ (T3.4).
@@ -111,10 +130,34 @@ export async function getBoardForProject(
   const { project, role } = await getProjectForUser(projectKey, userId);
   const board = await getOrCreateBoard(project);
 
-  const issues = await Issue.find({
+  // บอร์ด scrum โชว์เฉพาะงานใน sprint ที่ active (BR-004: active ได้ทีละ 1 ต่อ board).
+  // ยังไม่เริ่ม sprint → activeSprint = null และบอร์ดว่าง (ไปเริ่มที่ Backlog).
+  let activeSprint: BoardSprintInfo | null = null;
+  let issueFilter: Record<string, unknown> = {
     projectId: project._id,
     deletedAt: null,
-  })
+  };
+  if (board.type === "scrum") {
+    const sprint = await Sprint.findOne({
+      boardId: board._id,
+      state: "ACTIVE",
+    }).lean<ISprint>();
+    if (sprint) {
+      activeSprint = {
+        _id: sprint._id.toString(),
+        name: sprint.name,
+        goal: sprint.goal ?? null,
+        startDate: sprint.startDate ? sprint.startDate.toISOString() : null,
+        endDate: sprint.endDate ? sprint.endDate.toISOString() : null,
+      };
+      issueFilter = { ...issueFilter, sprintId: sprint._id };
+    } else {
+      // ไม่มี sprint active → ไม่ต้องดึงงาน (บอร์ดว่าง)
+      issueFilter = { ...issueFilter, _id: { $in: [] } };
+    }
+  }
+
+  const issues = await Issue.find(issueFilter)
     .sort({ createdAt: 1 })
     .lean<IIssue[]>();
 
@@ -144,13 +187,16 @@ export async function getBoardForProject(
       statusIds: col.statusIds.map((s) => s.toString()),
       order: col.order,
       wipLimit: col.wipLimit ?? null,
-      cards: cardsByColumn.get(col._id.toString()) ?? [],
+      // เรียงการ์ดในคอลัมน์ตาม rank (จัดลำดับด้วยการลากแบบ Jira)
+      cards: (cardsByColumn.get(col._id.toString()) ?? []).sort(byRank),
     }));
 
   return {
     boardId: board._id.toString(),
     projectKey: project.key,
     role,
+    boardType: board.type,
+    activeSprint,
     columns,
   };
 }

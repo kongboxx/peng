@@ -16,10 +16,14 @@ export const POST = withErrorHandling(
       toStatusId?: string;
       expectedVersion?: number;
       resolution?: string;
+      prevRank?: string | null;
+      nextRank?: string | null;
     };
     const issue = await transitionIssue(key, body.toStatusId ?? "", userId, {
       expectedVersion: body.expectedVersion,
       resolution: body.resolution,
+      prevRank: body.prevRank,
+      nextRank: body.nextRank,
     });
     return jsonOk({ issue });
   },

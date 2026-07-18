@@ -37,6 +37,7 @@ export default async function BoardPage({ params }: Props) {
   const canTransition = can(role, "issue:transition");
   const canCreateIssue = can(role, "issue:write");
   const canManageColumns = roleAtLeast(role, "Manager");
+  const canManageSprint = can(role, "sprint:manage");
 
   // ชนิดงาน default สำหรับ quick-add — ตัวแรกระดับ STANDARD (Story/Task) ไม่งั้นตัวแรกสุด
   const defaultType =
@@ -65,6 +66,8 @@ export default async function BoardPage({ params }: Props) {
       <BoardClient
         projectKey={project.key}
         columns={board.columns}
+        boardType={board.boardType}
+        activeSprint={board.activeSprint}
         typeIcons={typeIcons}
         typeNames={typeNames}
         memberNames={memberNames}
@@ -72,6 +75,7 @@ export default async function BoardPage({ params }: Props) {
         canTransition={canTransition}
         canCreateIssue={canCreateIssue}
         canManageColumns={canManageColumns}
+        canManageSprint={canManageSprint}
         defaultTypeId={defaultTypeId}
         savedFilters={savedFilters}
       />
