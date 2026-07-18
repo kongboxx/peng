@@ -9,6 +9,14 @@ import {
   deleteCustomField,
   reorderCustomField,
 } from "@/server/services/custom-field.service";
+import {
+  updateProjectMemberRole,
+  removeProjectMember,
+} from "@/server/services/project.service";
+import {
+  inviteToProject,
+  revokeInvitation,
+} from "@/server/services/invitation.service";
 import { isAppError } from "@/server/errors/AppError";
 import { zodFieldErrors, type FormState } from "@/lib/form";
 import { z } from "zod";
@@ -124,6 +132,89 @@ export async function reorderCustomFieldAction(
   } catch (err) {
     if (isAppError(err)) return { error: err.message };
     console.error("[reorderCustomFieldAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+/** ผลลัพธ์ของ inviteMemberAction — ต่อยอด FormState */
+export interface InviteFormState extends FormState {
+  added?: string; // ชื่อคนที่เพิ่มเข้าทันที
+  pending?: { token: string; email: string }; // คนที่ยังไม่มีบัญชี
+}
+
+export async function inviteMemberAction(
+  projectKey: string,
+  _prev: InviteFormState,
+  formData: FormData,
+): Promise<InviteFormState> {
+  const { userId } = await requireUser();
+  const input = {
+    email: formData.get("email"),
+    role: formData.get("role"),
+  };
+  try {
+    const result = await inviteToProject(projectKey, input, userId);
+    revalidatePath(`/projects/${projectKey}/settings`);
+    if (result.status === "added") return { added: result.name };
+    return { pending: { token: result.token, email: result.email } };
+  } catch (err) {
+    if (err instanceof z.ZodError) return { fieldErrors: zodFieldErrors(err) };
+    if (isAppError(err)) {
+      return {
+        error: err.message,
+        fieldErrors: err.field ? { [err.field]: err.message } : undefined,
+      };
+    }
+    console.error("[inviteMemberAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+export async function changeMemberRoleAction(
+  projectKey: string,
+  targetUserId: string,
+  role: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    await updateProjectMemberRole(projectKey, targetUserId, role, userId);
+    revalidatePath(`/projects/${projectKey}/settings`);
+    return { ok: true };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[changeMemberRoleAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+export async function removeMemberAction(
+  projectKey: string,
+  targetUserId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    await removeProjectMember(projectKey, targetUserId, userId);
+    revalidatePath(`/projects/${projectKey}/settings`);
+    return { ok: true };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[removeMemberAction]", err);
+    return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
+  }
+}
+
+export async function revokeInvitationAction(
+  projectKey: string,
+  invitationId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { userId } = await requireUser();
+  try {
+    await revokeInvitation(invitationId, userId);
+    revalidatePath(`/projects/${projectKey}/settings`);
+    return { ok: true };
+  } catch (err) {
+    if (isAppError(err)) return { error: err.message };
+    console.error("[revokeInvitationAction]", err);
     return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
   }
 }
