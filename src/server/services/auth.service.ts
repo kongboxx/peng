@@ -42,7 +42,8 @@ async function getOrCreateDefaultOrg(firstUserId: IUser["_id"]) {
 export async function ensureUserOrg(userId: string): Promise<void> {
   await connectDB();
   const user = await User.findById(userId);
-  if (!user || user.defaultOrgId) return;
+  if (!user) throw errors.notFound("ไม่พบผู้ใช้");
+  if (user.defaultOrgId) return;
   const org = await getOrCreateDefaultOrg(user._id);
   user.defaultOrgId = org._id;
   await user.save();
