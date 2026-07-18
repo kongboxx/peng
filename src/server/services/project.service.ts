@@ -8,6 +8,7 @@ import {
   requireProjectPermission,
   getProjectRole,
   type ProjectRole,
+  type Membership,
 } from "@/server/auth/rbac";
 import {
   createProjectSchema,
@@ -15,6 +16,8 @@ import {
   type CreateProjectInput,
   type UpdateProjectInput,
 } from "@/server/validation/project.schema";
+import { canGrantRole, isLastAdmin } from "./invitation-logic";
+import { projectRoleSchema } from "@/server/validation/invitation.schema";
 import { buildProjectConfig } from "./project-defaults";
 import { createDefaultBoard } from "./board.service";
 
@@ -157,4 +160,85 @@ export async function updateProject(
   ).lean<IProject>();
   if (!updated) throw errors.notFound("ไม่พบโปรเจกต์นี้");
   return updated;
+}
+
+/** helper: ใส่ user เข้า members แบบ atomic เฉพาะเมื่อยังไม่มี — คืน true ถ้าเพิ่งเพิ่ม */
+export async function addMemberIfAbsent(
+  projectId: Types.ObjectId,
+  userId: string,
+  role: ProjectRole,
+): Promise<boolean> {
+  await connectDB();
+  const res = await Project.updateOne(
+    { _id: projectId, "members.userId": { $ne: new Types.ObjectId(userId) } },
+    { $push: { members: { userId: new Types.ObjectId(userId), role } } },
+  );
+  return res.modifiedCount > 0;
+}
+
+/** helper: members ในรูปแบบ Membership[] (string id) สำหรับ rbac/logic */
+function toMemberships(project: IProject): Membership[] {
+  return project.members.map((m) => ({
+    userId: m.userId.toString(),
+    role: m.role,
+  }));
+}
+
+/** เปลี่ยนบทบาทสมาชิก — Admin/Manager, ให้ Admin ได้เฉพาะ Admin, กัน Admin คนสุดท้าย */
+export async function updateProjectMemberRole(
+  projectKey: string,
+  targetUserId: string,
+  role: unknown,
+  actorId: string,
+): Promise<void> {
+  const newRole = projectRoleSchema.parse(role);
+  const { project, role: actorRole } = await getProjectForUser(
+    projectKey,
+    actorId,
+  );
+  requirePermission(actorRole, "member:assignRole");
+  if (!canGrantRole(actorRole, newRole)) {
+    throw errors.forbidden("เฉพาะ Admin เท่านั้นที่กำหนดบทบาท Admin ได้");
+  }
+
+  const members = toMemberships(project);
+  if (getProjectRole(members, targetUserId) === null) {
+    throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
+  }
+  if (newRole !== "Admin" && isLastAdmin(members, targetUserId)) {
+    throw errors.conflict("ต้องมี Admin อย่างน้อย 1 คน");
+  }
+
+  await connectDB();
+  await Project.updateOne(
+    { _id: project._id, "members.userId": new Types.ObjectId(targetUserId) },
+    { $set: { "members.$.role": newRole } },
+  );
+}
+
+/** เอาสมาชิกออก — Admin/Manager, กัน Admin คนสุดท้าย */
+export async function removeProjectMember(
+  projectKey: string,
+  targetUserId: string,
+  actorId: string,
+): Promise<void> {
+  const { project, role: actorRole } = await getProjectForUser(
+    projectKey,
+    actorId,
+  );
+  requirePermission(actorRole, "member:assignRole");
+
+  const members = toMemberships(project);
+  if (getProjectRole(members, targetUserId) === null) {
+    throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
+  }
+  if (isLastAdmin(members, targetUserId)) {
+    throw errors.conflict("ต้องมี Admin อย่างน้อย 1 คน");
+  }
+
+  await connectDB();
+  await Project.updateOne(
+    { _id: project._id },
+    { $pull: { members: { userId: new Types.ObjectId(targetUserId) } } },
+  );
 }
