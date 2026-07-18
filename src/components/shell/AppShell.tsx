@@ -12,6 +12,7 @@ import { GlobalCreate } from "@/components/shell/GlobalCreate";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
+import { projectBadgeStyle } from "@/lib/project-tone";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/th";
 import {
@@ -116,28 +117,42 @@ function UserMenu({
   );
 }
 
+/**
+ * หนึ่งบรรทัดในเมนูข้าง
+ * ไอคอนมีสีประจำเมนูเสมอ (ไม่ใช่เทาเหมือนกันหมด) เพื่อให้กวาดตาหาเมนูได้จากสี
+ * ส่วนเมนูที่เปิดอยู่ = พื้นอ่อนสีเดียวกัน + แถบทึบซ้ายมือ
+ */
 function NavItem({
   href,
   active,
   icon,
   label,
+  tone,
 }: {
   href: string;
   active: boolean;
   icon: ReactNode;
   label: string;
+  /** ค่า CSS สีประจำเมนู เช่น "var(--accent)" */
+  tone: string;
 }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
+      style={
         active
-          ? "bg-accent-soft font-semibold text-accent"
-          : "text-foreground/80 hover:bg-surface-hover"
+          ? {
+              borderLeftColor: tone,
+              background: `color-mix(in srgb, ${tone} 16%, transparent)`,
+            }
+          : { borderLeftColor: "transparent" }
+      }
+      className={`flex h-9 items-center gap-2.5 border-l-[3px] px-3 text-sm transition-colors ${
+        active ? "font-semibold" : "text-foreground/80 hover:bg-surface-hover"
       }`}
     >
-      <span className={active ? "text-accent" : "text-muted"}>{icon}</span>
+      <span style={{ color: tone }}>{icon}</span>
       <span className="truncate">{label}</span>
     </Link>
   );
@@ -146,7 +161,10 @@ function NavItem({
 /** ตัวย่อ key เป็น badge สี่เหลี่ยม (เหมือน avatar โปรเจกต์ของ Jira) */
 function ProjectBadge({ pkey }: { pkey: string }) {
   return (
-    <span className="pixel-label flex h-6 w-6 shrink-0 items-center justify-center border border-accent/40 bg-accent/15 text-accent">
+    <span
+      className="pixel-label flex h-6 w-6 shrink-0 items-center justify-center border"
+      style={projectBadgeStyle(pkey)}
+    >
       {pkey.slice(0, 2)}
     </span>
   );
@@ -191,18 +209,21 @@ export function AppShell({
             active={pathname === "/dashboard"}
             icon={<DashboardIcon />}
             label={dict.nav.dashboard}
+            tone="var(--accent)"
           />
           <NavItem
             href="/projects"
             active={pathname === "/projects"}
             icon={<FolderIcon />}
             label={dict.nav.allProjects}
+            tone="var(--brick)"
           />
           <NavItem
             href="/search"
             active={pathname === "/search"}
             icon={<SearchIcon />}
             label={dict.nav.search}
+            tone="var(--pipe)"
           />
 
           {currentProject && (
@@ -221,6 +242,7 @@ export function AppShell({
                   )}
                   icon={<RoadmapIcon />}
                   label={dict.nav.roadmap}
+                  tone="var(--brick)"
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/board`}
@@ -229,6 +251,7 @@ export function AppShell({
                   )}
                   icon={<BoardIcon />}
                   label={dict.nav.board}
+                  tone="var(--accent)"
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/backlog`}
@@ -237,6 +260,7 @@ export function AppShell({
                   )}
                   icon={<BacklogIcon />}
                   label={dict.nav.backlog}
+                  tone="var(--coin-ink)"
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/reports`}
@@ -245,12 +269,14 @@ export function AppShell({
                   )}
                   icon={<ReportIcon />}
                   label={dict.nav.reports}
+                  tone="var(--fire)"
                 />
                 <NavItem
                   href={`/projects/${currentProject.key}/settings`}
                   active={isProjectSub("/settings")}
                   icon={<SettingsIcon />}
                   label={dict.nav.settings}
+                  tone="var(--muted)"
                 />
               </div>
             </div>

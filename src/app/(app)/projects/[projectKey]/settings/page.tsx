@@ -58,6 +58,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader
         title="ตั้งค่าโปรเจกต์"
+        tone="var(--muted)"
         description="แก้ชื่อและคำอธิบายโปรเจกต์ เชิญสมาชิกพร้อมกำหนดสิทธิ์ และเพิ่มฟิลด์ของคุณเองลงในฟอร์มสร้างงาน"
         breadcrumb={
           <>

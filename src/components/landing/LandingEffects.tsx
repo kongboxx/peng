@@ -25,7 +25,11 @@ export function LandingEffects() {
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (!e.isIntersecting) continue;
+          // นอกจากตอนที่เห็นแล้ว ต้องนับกรณี "เลื่อนผ่านไปแล้ว" ด้วย
+          // (top < 0 = อยู่เหนือจอ) ไม่งั้นถ้าผู้ใช้ scroll เร็ว ๆ ข้าม section ไป
+          // callback จะรายงานว่าไม่เห็น แล้ว section นั้นค้างที่ opacity 0 ถาวร
+          const passed = e.boundingClientRect.top < 0;
+          if (!e.isIntersecting && !passed) continue;
           e.target.classList.add("is-in");
           io.unobserve(e.target); // โผล่แล้วโผล่เลย ไม่ต้องซ่อนซ้ำตอนเลื่อนกลับ
         }

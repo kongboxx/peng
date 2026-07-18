@@ -25,6 +25,9 @@
   /* สีสื่อความหมาย — จำกัดไว้แค่นี้ ห้ามเพิ่ม */
   --coin: #ffc83d; /* เหลือง — เตือน และเป็นสีปุ่มหลักตามต้นฉบับ */
   --coin-soft: #fdedc2;
+  /* เหลืองเข้ม — ใช้กับ "ตัวอักษร/ไอคอน" บนพื้นสว่างเท่านั้น
+     --coin ตัวจริงสว่างเกินกว่าจะอ่านออกบนพื้นครีม */
+  --coin-ink: #9a7112;
   --pipe: #5bbf4a; /* เขียว — สำเร็จ */
   --pipe-soft: #d8f0d2;
   --fire: #e8413a; /* แดง — อันตราย/ลบ และเป็นสีแบรนด์ */
@@ -53,6 +56,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-coin: var(--coin);
   --color-coin-soft: var(--coin-soft);
+  --color-coin-ink: var(--coin-ink);
   --color-pipe: var(--pipe);
   --color-pipe-soft: var(--pipe-soft);
   --color-fire: var(--fire);
@@ -104,6 +108,7 @@
   --accent-soft: #173247;
   --coin: #ffc83d;
   --coin-soft: #41341a;
+  --coin-ink: #f0b429;
   --pipe: #5bbf4a;
   --pipe-soft: #1c3a1a;
   --fire: #ff5c54;
@@ -132,6 +137,7 @@
     --accent-soft: #173247;
     --coin: #ffc83d;
     --coin-soft: #41341a;
+    --coin-ink: #f0b429;
     --pipe: #5bbf4a;
     --pipe-soft: #1c3a1a;
     --fire: #ff5c54;
@@ -266,7 +272,57 @@ h3 {
   );
 }
 
+/* แถบสีรุ้ง 5 ช่อง — ตัวคั่นหลักของหน้าแรก แทนเส้นเทาเรียบ ๆ
+   ไล่สีเป็นบล็อกทึบ ไม่ใช่ gradient เพราะ 8-bit ไม่มีการไล่เฉด */
+.pixel-rainbow {
+  background-image: linear-gradient(
+    90deg,
+    var(--fire) 0 20%,
+    var(--coin) 20% 40%,
+    var(--pipe) 40% 60%,
+    var(--accent) 60% 80%,
+    var(--brick) 80% 100%
+  );
+}
+
+/* ลายตารางหมากรุกจาง ๆ — ใช้เป็นพื้นหลังกล่อง ให้ไม่เรียบจนแบน */
+.pixel-checker {
+  background-image:
+    linear-gradient(
+      45deg,
+      var(--edge-soft) 25%,
+      transparent 25% 75%,
+      var(--edge-soft) 75%
+    ),
+    linear-gradient(
+      45deg,
+      var(--edge-soft) 25%,
+      transparent 25% 75%,
+      var(--edge-soft) 75%
+    );
+  background-size: 8px 8px;
+  background-position:
+    0 0,
+    4px 4px;
+}
+
 /* ---------- ลูกเล่นเคลื่อนไหว ---------- */
+/* โผล่ตอนโหลดหน้า — ต่างจาก .reveal ตรงที่ไม่พึ่ง JS
+   จึงไม่มีจังหวะที่หน้าจอว่างเปล่ารอสคริปต์ ใช้กับเนื้อหาครึ่งบนของหน้าแรก */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise-in {
+  animation: rise-in 420ms ease-out both;
+}
+
 .reveal {
   opacity: 0;
   transform: translateY(18px);
@@ -301,6 +357,9 @@ h3 {
     transition: none;
   }
   .anim-blink {
+    animation: none;
+  }
+  .rise-in {
     animation: none;
   }
   .btn-block,

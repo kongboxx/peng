@@ -23,36 +23,43 @@ export const metadata = {
     "เครื่องมือวางแผนและติดตามงานสำหรับทีมเล็ก: บอร์ด backlog roadmap และรายงาน ใช้ภาษาไทยทั้งระบบ",
 };
 
+/** ความสามารถแต่ละข้อมีสีของตัวเอง — สีเดียวกับที่ใช้ในเมนูข้างของแอปจริง */
 const features = [
   {
     icon: BoardIcon,
     title: "บอร์ดแบบลากวาง",
     desc: "ลากการ์ดข้ามคอลัมน์ เห็นสถานะทุกงานของทีมในพริบตา",
+    tone: "var(--accent)",
   },
   {
     icon: BacklogIcon,
     title: "Backlog และ Sprint",
     desc: "จัดลำดับความสำคัญ วาง story point แล้วปิดรอบงานได้ตามจริง",
+    tone: "var(--coin-ink)",
   },
   {
     icon: RoadmapIcon,
     title: "Roadmap",
     desc: "กางไทม์ไลน์ทั้งโปรเจกต์ เห็นว่างานไหนทับกันตั้งแต่ยังไม่เริ่ม",
+    tone: "var(--brick)",
   },
   {
     icon: ReportIcon,
     title: "รายงานสรุป",
     desc: "Burndown ความคืบหน้า และภาระของแต่ละคน สรุปให้ในหน้าเดียว",
+    tone: "var(--fire)",
   },
   {
     icon: SearchIcon,
     title: "ค้นหาข้ามโปรเจกต์",
     desc: "พิมพ์คำเดียวเจอทุกงาน กรองด้วยผู้รับผิดชอบ สถานะ หรือป้ายกำกับ",
+    tone: "var(--pipe)",
   },
   {
     icon: DashboardIcon,
     title: "แดชบอร์ดส่วนตัว",
     desc: "เปิดมาเห็นเลยว่าวันนี้ต้องทำอะไร และอะไรกำลังจะเลยกำหนด",
+    tone: "var(--accent)",
   },
 ];
 
@@ -60,14 +67,17 @@ const steps = [
   {
     title: "วางแผน",
     desc: "ตั้งโปรเจกต์ ใส่งานลง backlog แล้วจัดลำดับว่าอะไรควรทำก่อน",
+    tone: "var(--coin-ink)",
   },
   {
     title: "ลงมือ",
     desc: "เปิดรอบงาน ลากการ์ดบนบอร์ด ทีมเห็นตรงกันว่าใครถืองานไหนอยู่",
+    tone: "var(--accent)",
   },
   {
     title: "วัดผล",
     desc: "ปิดรอบงาน อ่านรายงาน แล้วเอาสิ่งที่เรียนรู้ไปใช้กับรอบถัดไป",
+    tone: "var(--pipe)",
   },
 ];
 
@@ -98,7 +108,7 @@ export default async function Home({ searchParams }: Props) {
       <LandingEffects />
 
       {/* ---------- แถบบนสุด ---------- */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b-[3px] border-border-strong bg-background/90 backdrop-blur">
         <div
           className={`${CONTAINER} flex h-16 items-center justify-between px-6 sm:px-8`}
         >
@@ -126,7 +136,7 @@ export default async function Home({ searchParams }: Props) {
             <ThemeToggle />
             <Link
               href={isLoggedIn ? "/dashboard" : "/?auth=login"}
-              className="btn-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+              className="btn-block border-[3px] border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-hover"
             >
               {isLoggedIn ? "แดชบอร์ด" : "เข้าสู่ระบบ"}
             </Link>
@@ -140,17 +150,26 @@ export default async function Home({ searchParams }: Props) {
           <div
             className={`${CONTAINER} grid items-center gap-14 px-6 pt-20 pb-28 sm:px-8 sm:pt-28 sm:pb-36 lg:grid-cols-[1fr_1fr]`}
           >
-            <div className="reveal flex flex-col items-start gap-6">
+            {/* ครึ่งบนของหน้าใช้ rise-in ไม่ใช่ reveal — reveal เริ่มที่ opacity 0
+                แล้วรอ IntersectionObserver ทำให้หน้าแรกว่างเปล่าจนกว่า JS จะโหลดเสร็จ */}
+            <div className="rise-in flex flex-col items-start gap-6">
               {/* ข้อความไทยล้วน — ใช้ pixel-label ไม่ได้ ความเป็น 8-bit มาจากกรอบหนากับมุมฉากแทน */}
-              <span className="border-[3px] border-accent bg-background/80 px-3 py-1.5 text-xs font-bold text-accent">
+              <span className="block-edge border-[3px] border-border-strong bg-coin px-3 py-1.5 text-xs font-bold text-[#21181b]">
                 วางแผนงานของทีม เป็นภาษาไทยทั้งระบบ
               </span>
               <h1 className="text-4xl font-semibold sm:text-5xl">
                 งานทั้งทีมอยู่ที่เดียว
                 <br />
-                รู้ทันทีว่าค้างตรงไหน
+                <span className="bg-accent px-2 text-white">
+                  รู้ทันทีว่าค้างตรงไหน
+                </span>
               </h1>
-              <p className="max-w-lg text-base leading-relaxed text-foreground/75 sm:text-lg">
+              {/* แถบสี 5 ช่อง — ตัวคั่นประจำหน้าแรก บอกว่านี่ไม่ใช่หน้าเอกสาร */}
+              <span
+                aria-hidden
+                className="pixel-rainbow h-2 w-56 border-2 border-border-strong"
+              />
+              <p className="max-w-lg text-base leading-relaxed text-foreground/80 sm:text-lg">
                 แพลนเองรวมบอร์ด backlog roadmap
                 และรายงานความคืบหน้าไว้ในแอปเดียว ตั้งค่าเสร็จภายในไม่กี่นาที
                 แล้วเริ่มใช้กับทีมได้เลย
@@ -158,13 +177,13 @@ export default async function Home({ searchParams }: Props) {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link
                   href={primaryCta}
-                  className="btn-block rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
+                  className="btn-coin btn-block border-[3px] border-border-strong px-6 py-3 text-sm font-bold"
                 >
                   {isLoggedIn ? "เข้าสู่แดชบอร์ด" : "เริ่มใช้ฟรี"}
                 </Link>
                 <a
                   href="#features"
-                  className="rounded-lg border border-border bg-surface px-6 py-3 text-center text-sm font-semibold transition-colors hover:bg-surface-hover"
+                  className="btn-block border-[3px] border-border-strong bg-surface px-6 py-3 text-center text-sm font-bold transition-colors hover:bg-surface-hover"
                 >
                   ดูความสามารถ
                 </a>
@@ -172,35 +191,44 @@ export default async function Home({ searchParams }: Props) {
             </div>
 
             {/* ตัวอย่างบอร์ด — บอกว่าแอปหน้าตายังไงดีกว่าใส่ภาพประกอบ */}
-            <div className="reveal hidden lg:block">
-              <div className="block-edge overflow-hidden rounded-xl border border-border bg-surface">
-                <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-                  <span className="h-2 w-2 rounded-full bg-muted/50" />
-                  <span className="h-2 w-2 rounded-full bg-muted/50" />
-                  <span className="h-2 w-2 rounded-full bg-muted/50" />
+            <div className="rise-in hidden lg:block">
+              <div className="block-edge overflow-hidden border-[3px] border-border-strong bg-surface">
+                <div className="flex items-center gap-2 border-b-[3px] border-border-strong bg-surface-hover px-4 py-3">
+                  <span className="h-2.5 w-2.5 bg-fire" />
+                  <span className="h-2.5 w-2.5 bg-coin" />
+                  <span className="h-2.5 w-2.5 bg-pipe" />
                   <span className="ml-2 font-pixel text-xs text-muted">
                     PENG / บอร์ด
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-3 p-4">
                   {[
-                    { name: "ต้องทำ", n: 3, tone: "bg-muted/40" },
-                    { name: "กำลังทำ", n: 2, tone: "bg-accent" },
-                    { name: "เสร็จ", n: 3, tone: "bg-pipe" },
+                    { name: "ต้องทำ", n: 3, tone: "var(--muted)" },
+                    { name: "กำลังทำ", n: 2, tone: "var(--accent)" },
+                    { name: "เสร็จ", n: 3, tone: "var(--pipe)" },
                   ].map((col) => (
                     <div key={col.name} className="flex flex-col gap-2">
-                      <p className="px-0.5 text-xs font-semibold text-muted">
+                      <p
+                        className="pixel-label border-2 px-1.5 py-1 text-center"
+                        style={{
+                          color: col.tone,
+                          borderColor: col.tone,
+                          background: `color-mix(in srgb, ${col.tone} 14%, transparent)`,
+                        }}
+                      >
                         {col.name}
                       </p>
                       {Array.from({ length: col.n }).map((_, i) => (
                         <div
                           key={i}
-                          className="flex flex-col gap-2 rounded-lg border border-border bg-background p-2.5"
+                          className="flex flex-col gap-2 border-2 border-border bg-background p-2.5"
+                          style={{ borderLeft: `5px solid ${col.tone}` }}
                         >
-                          <span className="block h-1.5 w-4/5 rounded-full bg-foreground/20" />
-                          <span className="block h-1.5 w-3/5 rounded-full bg-foreground/10" />
+                          <span className="block h-1.5 w-4/5 bg-foreground/25" />
+                          <span className="block h-1.5 w-3/5 bg-foreground/12" />
                           <span
-                            className={`h-1.5 w-6 rounded-full ${col.tone}`}
+                            className="block h-2 w-6"
+                            style={{ background: col.tone }}
                           />
                         </div>
                       ))}
@@ -242,16 +270,20 @@ export default async function Home({ searchParams }: Props) {
                 ไม่ต้องสลับหลายเครื่องมือ
               </p>
             </div>
-            <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-              {features.map(({ icon: Icon, title, desc }) => (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map(({ icon: Icon, title, desc, tone }) => (
                 <div
                   key={title}
-                  className="reveal flex flex-col gap-3 bg-surface p-7 transition-colors hover:bg-surface-hover"
+                  className="reveal block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-background p-6"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                  {/* หัวการ์ดเป็นแถบสีทึบ — ระบุหมวดได้จากสีก่อนอ่านตัวหนังสือ */}
+                  <span
+                    className="flex h-11 w-11 items-center justify-center border-[3px] border-border-strong text-white"
+                    style={{ background: tone }}
+                  >
                     <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="text-base font-semibold">{title}</h3>
+                  <h3 className="text-base font-bold">{title}</h3>
                   <p className="text-sm leading-relaxed text-muted">{desc}</p>
                 </div>
               ))}
@@ -270,17 +302,21 @@ export default async function Home({ searchParams }: Props) {
                 สามขั้น วนซ้ำได้ทุกรอบงาน
               </p>
             </div>
-            <ol className="grid gap-8 md:grid-cols-3">
+            <ol className="grid gap-6 md:grid-cols-3">
               {steps.map((s, i) => (
                 <li
                   key={s.title}
-                  className="reveal flex flex-col gap-3 border-t-2 border-accent pt-5"
+                  className="reveal block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-6"
                   style={{ transitionDelay: `${i * 80}ms` }}
                 >
-                  <span className="font-pixel text-sm font-semibold text-accent">
-                    {String(i + 1).padStart(2, "0")}
+                  {/* เลขขั้นเป็นบล็อกสีทึบ — ลำดับต้องอ่านออกก่อนหัวข้อ */}
+                  <span
+                    className="font-pixel flex h-10 w-10 items-center justify-center border-[3px] border-border-strong text-lg text-white"
+                    style={{ background: s.tone }}
+                  >
+                    {i + 1}
                   </span>
-                  <h3 className="text-xl font-semibold">{s.title}</h3>
+                  <h3 className="text-xl font-bold">{s.title}</h3>
                   <p className="text-sm leading-relaxed text-muted">{s.desc}</p>
                 </li>
               ))}
@@ -289,9 +325,15 @@ export default async function Home({ searchParams }: Props) {
         </section>
 
         {/* ---------- ชวนเริ่มใช้ ---------- */}
-        <section className={`${SECTION} border-t border-border bg-surface`}>
-          <div className={`${CONTAINER} reveal max-w-2xl text-center`}>
-            <h2 className="text-3xl font-semibold sm:text-4xl">
+        <section className={SECTION}>
+          <div
+            className={`${CONTAINER} block-edge reveal max-w-3xl border-[3px] border-border-strong bg-surface px-8 py-14 text-center`}
+          >
+            <span
+              aria-hidden
+              className="pixel-rainbow mx-auto mb-6 block h-2 w-40 border-2 border-border-strong"
+            />
+            <h2 className="text-3xl font-bold sm:text-4xl">
               เริ่มกับทีมของคุณวันนี้
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">
@@ -300,14 +342,14 @@ export default async function Home({ searchParams }: Props) {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={primaryCta}
-                className="btn-block rounded-lg bg-accent px-7 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
+                className="btn-coin btn-block border-[3px] border-border-strong px-7 py-3 text-sm font-bold"
               >
                 {isLoggedIn ? "เข้าสู่แดชบอร์ด" : "สมัครใช้งานฟรี"}
               </Link>
               {!isLoggedIn && (
                 <Link
                   href="/?auth=login"
-                  className="rounded-lg border border-border bg-background px-7 py-3 text-sm font-semibold transition-colors hover:bg-surface-hover"
+                  className="btn-block border-[3px] border-border-strong bg-background px-7 py-3 text-sm font-bold transition-colors hover:bg-surface-hover"
                 >
                   มีบัญชีแล้ว
                 </Link>

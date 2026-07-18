@@ -14,7 +14,9 @@ import {
   BarList,
   BurndownChart,
   VelocityList,
+  ChartPanel,
 } from "@/components/report/charts";
+import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -34,54 +36,69 @@ export default async function ProjectReportsPage({ params }: Props) {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div className="flex items-center gap-2 text-sm">
-        <Link
-          href={`/projects/${project.key}`}
-          className="text-muted hover:text-foreground hover:underline"
-        >
-          {project.key}
-        </Link>
-        <span className="text-muted">/</span>
-        <h1 className="text-lg font-semibold">รายงาน</h1>
-      </div>
+      <PageHeader
+        title="รายงาน"
+        tone="var(--fire)"
+        description="ภาพรวมความคืบหน้าของทั้งโปรเจกต์ — สถานะงาน burndown ของรอบปัจจุบัน และภาระของแต่ละคน"
+        breadcrumb={
+          <>
+            <Link
+              href={`/projects/${project.key}`}
+              className="hover:text-foreground hover:underline"
+            >
+              {project.key}
+            </Link>
+            <span>/</span>
+            <span className="text-foreground">รายงาน</span>
+          </>
+        }
+      />
 
       {report.total === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-4 py-12 text-center text-sm text-muted">
-          ยังไม่มีงานในโปรเจกต์นี้ — สร้างงานก่อนเพื่อดูรายงาน
-        </div>
+        <EmptyState
+          title="ยังไม่มีงานในโปรเจกต์นี้"
+          hint="สร้างงานสักใบก่อน แล้วรายงานจะเริ่มสรุปให้อัตโนมัติ"
+        />
       ) : (
         <>
           {/* stat cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="งานทั้งหมด" value={report.total} />
+            <StatCard
+              label="งานทั้งหมด"
+              value={report.total}
+              tone="var(--brick)"
+            />
             <StatCard
               label="เสร็จแล้ว"
               value={report.byCategory.done}
               sub={`${report.completionPct}% ของทั้งหมด`}
-              accent
+              tone="var(--pipe)"
             />
-            <StatCard label="กำลังทำ" value={report.byCategory.inProgress} />
+            <StatCard
+              label="กำลังทำ"
+              value={report.byCategory.inProgress}
+              tone="var(--accent)"
+            />
             <StatCard
               label="Story Points"
               value={`${report.points.done}/${report.points.total}`}
               sub="เสร็จ / ทั้งหมด"
+              tone="var(--coin-ink)"
             />
           </div>
 
           {/* donut + recently resolved */}
           <div className="grid gap-3 md:grid-cols-2">
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <h2 className="text-sm font-semibold">ภาพรวมสถานะ</h2>
+            <ChartPanel title="ภาพรวมสถานะ" tone="var(--accent)">
               <StatusDonut
                 todo={report.byCategory.todo}
                 inProgress={report.byCategory.inProgress}
                 done={report.byCategory.done}
                 pct={report.completionPct}
               />
-            </section>
+            </ChartPanel>
 
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <h2 className="text-sm font-semibold">เสร็จล่าสุด</h2>
+            <ChartPanel title="เสร็จล่าสุด" tone="var(--pipe)">
               {report.recentlyResolved.length === 0 ? (
                 <p className="text-sm text-muted">— ยังไม่มีงานที่เสร็จ —</p>
               ) : (
@@ -102,20 +119,22 @@ export default async function ProjectReportsPage({ params }: Props) {
                   ))}
                 </ul>
               )}
-            </section>
+            </ChartPanel>
           </div>
 
           {/* burndown + velocity */}
           <div className="grid gap-3 md:grid-cols-2">
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold">Burndown</h2>
-                {burndown.status === "ok" && (
-                  <span className="truncate text-xs text-muted">
+            <ChartPanel
+              title="Burndown"
+              tone="var(--fire)"
+              aside={
+                burndown.status === "ok" ? (
+                  <span className="shrink-0 truncate text-xs text-muted">
                     {burndown.sprintName}
                   </span>
-                )}
-              </div>
+                ) : undefined
+              }
+            >
               {burndown.status === "ok" ? (
                 <BurndownChart
                   points={burndown.points}
@@ -132,40 +151,39 @@ export default async function ProjectReportsPage({ params }: Props) {
                   ยังไม่มี sprint ที่กำลังทำอยู่ (active)
                 </p>
               )}
-            </section>
+            </ChartPanel>
 
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Velocity</h2>
-                <div className="flex items-center gap-3 text-xs text-muted">
+            <ChartPanel
+              title="Velocity"
+              tone="var(--brick)"
+              aside={
+                <div className="flex shrink-0 items-center gap-3 text-xs whitespace-nowrap text-muted">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-muted/60" />
+                    <span className="h-2.5 w-2.5 bg-muted/60" />
                     commit
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-accent" />
+                    <span className="h-2.5 w-2.5 bg-accent" />
                     เสร็จจริง
                   </span>
                 </div>
-              </div>
+              }
+            >
               <VelocityList sprints={velocity} />
-            </section>
+            </ChartPanel>
           </div>
 
           {/* breakdowns */}
           <div className="grid gap-3 md:grid-cols-3">
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <h2 className="text-sm font-semibold">ตามประเภทงาน</h2>
+            <ChartPanel title="ตามประเภทงาน" tone="var(--accent)">
               <BarList slices={report.byType} />
-            </section>
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <h2 className="text-sm font-semibold">ตามความสำคัญ</h2>
-              <BarList slices={report.byPriority} color="var(--coin)" />
-            </section>
-            <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
-              <h2 className="text-sm font-semibold">ตามผู้รับผิดชอบ</h2>
+            </ChartPanel>
+            <ChartPanel title="ตามความสำคัญ" tone="var(--coin-ink)">
+              <BarList slices={report.byPriority} color="var(--coin-ink)" />
+            </ChartPanel>
+            <ChartPanel title="ตามผู้รับผิดชอบ" tone="var(--brick)">
               <BarList slices={report.byAssignee} color="var(--brick)" />
-            </section>
+            </ChartPanel>
           </div>
         </>
       )}

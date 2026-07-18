@@ -5,6 +5,7 @@ import { auth } from "@/server/auth/auth";
 import { advancedSearchIssues } from "@/server/services/search.service";
 import { listProjectsForUser } from "@/server/services/project.service";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
+import { projectBadgeStyle } from "@/lib/project-tone";
 import type { StatusCategory } from "@/lib/constants";
 
 export const metadata = { title: "แดชบอร์ด · แพลนเอง" };
@@ -26,11 +27,18 @@ function StatTile({
   tone: string;
 }) {
   return (
-    <div className="block-edge flex flex-col gap-1 border-[3px] border-border-strong bg-surface px-4 py-3">
-      <span className={`font-pixel text-3xl leading-none ${tone}`}>
-        {value}
-      </span>
-      <span className="text-xs text-muted">{label}</span>
+    <div className="block-edge flex flex-col border-[3px] border-border-strong bg-surface">
+      {/* แถบสีบนหัว — ตัวเดียวกับการ์ดในหน้ารายงาน ให้สองหน้าอ่านเหมือนกัน */}
+      <span aria-hidden className="h-1.5 w-full" style={{ background: tone }} />
+      <div className="flex flex-col gap-1 px-4 py-3">
+        <span
+          className="font-pixel text-3xl leading-none"
+          style={{ color: tone }}
+        >
+          {value}
+        </span>
+        <span className="text-xs text-muted">{label}</span>
+      </div>
     </div>
   );
 }
@@ -73,13 +81,13 @@ export default async function DashboardPage() {
         <StatTile
           value={myWork.total}
           label="งานที่ยังไม่เสร็จ"
-          tone="text-foreground"
+          tone="var(--coin-ink)"
         />
-        <StatTile value={inProgress} label="กำลังทำอยู่" tone="text-accent" />
+        <StatTile value={inProgress} label="กำลังทำอยู่" tone="var(--accent)" />
         <StatTile
           value={projects.length}
           label="โปรเจกต์ที่คุณอยู่"
-          tone="text-pipe"
+          tone="var(--brick)"
         />
       </div>
 
@@ -111,7 +119,12 @@ export default async function DashboardPage() {
                   </span>
                   <span className="font-pixel text-xs text-muted">{r.key}</span>
                   <span className="flex-1 truncate">{r.summary}</span>
-                  <span className="pixel-label shrink-0 border border-border bg-surface-hover px-2 py-0.5 text-muted">
+                  {/* ป้ายโปรเจกต์ใช้สีประจำโปรเจกต์ — รายการนี้รวมงานข้ามโปรเจกต์
+                      ถ้าป้ายเทาเหมือนกันหมดจะแยกไม่ออกว่างานไหนของที่ไหน */}
+                  <span
+                    className="pixel-label shrink-0 border px-2 py-0.5"
+                    style={projectBadgeStyle(r.projectKey)}
+                  >
                     {r.projectKey}
                   </span>
                 </Link>
@@ -147,7 +160,10 @@ export default async function DashboardPage() {
                 href={`/projects/${p.key}/board`}
                 className="block-edge flex items-center gap-3 border-[3px] border-border-strong bg-surface px-4 py-3 transition-colors hover:bg-surface-hover"
               >
-                <span className="pixel-label flex h-9 w-9 shrink-0 items-center justify-center border border-accent/40 bg-accent/15 text-accent">
+                <span
+                  className="pixel-label flex h-9 w-9 shrink-0 items-center justify-center border"
+                  style={projectBadgeStyle(p.key)}
+                >
                   {p.key.slice(0, 2)}
                 </span>
                 <div className="min-w-0">

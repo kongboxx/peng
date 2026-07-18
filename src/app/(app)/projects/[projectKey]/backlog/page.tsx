@@ -22,6 +22,7 @@ export default async function BacklogPage({ params }: Props) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Backlog"
+        tone="var(--coin-ink)"
         description={
           canRank
             ? "กองงานที่ยังไม่ได้ลงมือ — ลากการ์ดขึ้นลงเพื่อจัดลำดับความสำคัญ ลากเข้า sprint เพื่อเลือกงานรอบนี้ คลิกการ์ดเพื่อเปิดรายละเอียด และคลิกตัวเลขท้ายการ์ดเพื่อแก้ story points"

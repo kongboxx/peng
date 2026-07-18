@@ -1,31 +1,75 @@
+import type { ReactNode } from "react";
+
 import type {
   CountSlice,
   BurndownPoint,
   VelocitySprint,
 } from "@/server/services/report.service";
 
-/** การ์ดตัวเลขสรุป — ตัวเลขเป็นฟอนต์พิกเซล ป้ายกำกับเป็นข้อความปกติ */
+/**
+ * การ์ดตัวเลขสรุป — ตัวเลขเป็นฟอนต์พิกเซล ป้ายกำกับเป็นข้อความปกติ
+ * แถบสีบนหัวการ์ดคือสิ่งที่ทำให้แยกการ์ดออกจากกันได้ตอนกวาดตา ไม่ใช่ตัวหนังสือ
+ */
 export function StatCard({
   label,
   value,
   sub,
-  accent,
+  tone = "var(--muted)",
 }: {
   label: string;
   value: string | number;
   sub?: string;
-  accent?: boolean;
+  /** สีประจำการ์ด — แถบบนหัวและสีตัวเลข */
+  tone?: string;
 }) {
   return (
-    <div className="block-edge flex flex-col gap-1 border-[3px] border-border-strong bg-surface px-4 py-3">
-      <span className="text-xs font-medium text-muted">{label}</span>
-      <span
-        className={`font-pixel text-2xl leading-tight ${accent ? "text-accent" : "text-foreground"}`}
-      >
-        {value}
-      </span>
-      {sub && <span className="text-xs text-muted">{sub}</span>}
+    <div className="block-edge flex flex-col border-[3px] border-border-strong bg-surface">
+      <span aria-hidden className="h-1.5 w-full" style={{ background: tone }} />
+      <div className="flex flex-col gap-1 px-4 py-3">
+        <span className="text-xs font-medium text-muted">{label}</span>
+        <span
+          className="font-pixel text-2xl leading-tight"
+          style={{ color: tone }}
+        >
+          {value}
+        </span>
+        {sub && <span className="text-xs text-muted">{sub}</span>}
+      </div>
     </div>
+  );
+}
+
+/**
+ * กล่องกราฟหนึ่งใบ — หัวกล่องมีจุดสีประจำกล่อง
+ * ก่อนหน้านี้ทุกกล่องหน้าตาเหมือนกันเป๊ะ เลยดูเป็นผืนเดียวกันไปหมด
+ */
+export function ChartPanel({
+  title,
+  tone = "var(--accent)",
+  aside,
+  children,
+}: {
+  title: string;
+  tone?: string;
+  /** ข้อความ/legend มุมขวาของหัวกล่อง */
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <span
+            aria-hidden
+            className="h-3 w-3 shrink-0"
+            style={{ background: tone }}
+          />
+          <span className="truncate">{title}</span>
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -53,7 +97,8 @@ export function StatusDonut({
   let offset = 0;
 
   return (
-    <div className="flex items-center gap-5">
+    // wrap ได้เมื่อกล่องแคบ — ไม่งั้น legend โดนบีบจนตัดคำกลางคำ ("ยัง/ไม่/เริ่ม")
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
       <svg viewBox="0 0 160 160" className="h-36 w-36 shrink-0 -rotate-90">
         <circle
           cx="80"
@@ -95,15 +140,18 @@ export function StatusDonut({
           {pct}%
         </text>
       </svg>
-      <ul className="flex flex-col gap-1.5 text-sm">
+      <ul className="flex flex-col gap-2 text-sm">
         {segments.map((s) => (
-          <li key={s.label} className="flex items-center gap-2">
+          <li
+            key={s.label}
+            className="flex items-center gap-2 whitespace-nowrap"
+          >
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-sm"
+              className="h-3 w-3 shrink-0"
               style={{ backgroundColor: s.color }}
             />
             <span className="text-muted">{s.label}</span>
-            <span className="font-medium">{s.value}</span>
+            <span className="font-pixel">{s.value}</span>
           </li>
         ))}
       </ul>

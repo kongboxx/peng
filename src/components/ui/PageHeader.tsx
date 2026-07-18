@@ -9,11 +9,14 @@ export function PageHeader({
   description,
   actions,
   breadcrumb,
+  tone = "var(--accent)",
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   breadcrumb?: ReactNode;
+  /** สีประจำหน้า ใช้กับแถบหน้าหัวข้อ — ให้ตรงกับสีเมนูข้างของหน้านั้น */
+  tone?: string;
 }) {
   return (
     <div className="flex flex-col gap-2 border-b-[3px] border-border-strong pb-4">
@@ -26,7 +29,11 @@ export function PageHeader({
         <div className="flex min-w-0 flex-col gap-1">
           {/* แถบสีทึบหน้าหัวข้อ — ตัวคั่นแบบเดียวกับป้ายด่านในเกมยุคนั้น ไม่ใช้เส้นไล่เฉด */}
           <h1 className="flex items-center gap-2.5 text-2xl font-bold">
-            <span aria-hidden className="h-6 w-1.5 shrink-0 bg-accent" />
+            <span
+              aria-hidden
+              className="h-6 w-1.5 shrink-0"
+              style={{ background: tone }}
+            />
             {title}
           </h1>
           {description && (

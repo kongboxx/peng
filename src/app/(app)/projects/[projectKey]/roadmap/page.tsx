@@ -24,6 +24,7 @@ export default async function ProjectRoadmapPage({ params }: Props) {
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <PageHeader
         title="Roadmap"
+        tone="var(--brick)"
         description="ภาพรวมว่างานก้อนใหญ่ (Epic) แต่ละก้อนกินเวลาช่วงไหน และตอนนี้คืบหน้าไปเท่าไร"
         breadcrumb={
           <>

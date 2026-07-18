@@ -627,31 +627,39 @@ export default function BacklogClient({
       >
         {sprints.map((s) => (
           <section key={s._id} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-base font-bold">{s.name}</h2>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    s.state === "ACTIVE"
-                      ? "bg-pipe-soft text-pipe"
-                      : "bg-surface-hover text-muted"
-                  }`}
-                >
-                  {s.state === "ACTIVE"
-                    ? "กำลังทำ"
-                    : s.state === "FUTURE"
-                      ? "ยังไม่เริ่ม"
-                      : "ปิดแล้ว"}
-                </span>
-                <span className="text-xs text-muted">
-                  {s.cards.length} งาน · {sumPoints(s.cards)} pts
-                  {s.startDate && s.endDate
-                    ? ` · ${toDateInput(s.startDate)} → ${toDateInput(s.endDate)}`
-                    : " · ยังไม่ตั้งวันที่"}
-                </span>
-              </div>
+            {/* หัวแถบ sprint — ทุกชิ้นห้ามหด (shrink-0) ไม่งั้นชื่อกับป้ายสถานะ
+                โดนบีบจนตัดคำกลางคำเวลาช่วงวันที่ยาว */}
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-[6px] bg-surface-hover px-3 py-2"
+              style={{
+                borderLeftColor:
+                  s.state === "ACTIVE" ? "var(--pipe)" : "var(--border)",
+              }}
+            >
+              <h2 className="font-display shrink-0 text-base font-bold whitespace-nowrap">
+                {s.name}
+              </h2>
+              <span
+                className={`shrink-0 border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                  s.state === "ACTIVE"
+                    ? "border-pipe bg-pipe-soft text-pipe"
+                    : "border-border bg-surface text-muted"
+                }`}
+              >
+                {s.state === "ACTIVE"
+                  ? "กำลังทำ"
+                  : s.state === "FUTURE"
+                    ? "ยังไม่เริ่ม"
+                    : "ปิดแล้ว"}
+              </span>
+              <span className="shrink-0 text-xs whitespace-nowrap text-muted">
+                {s.cards.length} งาน · {sumPoints(s.cards)} pts
+                {s.startDate && s.endDate
+                  ? ` · ${toDateInput(s.startDate)} → ${toDateInput(s.endDate)}`
+                  : " · ยังไม่ตั้งวันที่"}
+              </span>
               {canManageSprint && (
-                <div className="flex gap-2">
+                <div className="ml-auto flex shrink-0 gap-2">
                   <button
                     type="button"
                     onClick={() => setForm(s)}
@@ -707,18 +715,18 @@ export default function BacklogClient({
         ))}
 
         <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-base font-bold">Backlog</h2>
-              <span className="text-xs text-muted">
-                {backlog.length} งาน · {sumPoints(backlog)} pts
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-[6px] border-[var(--coin-ink)] bg-surface-hover px-3 py-2">
+            <h2 className="font-display shrink-0 text-base font-bold">
+              Backlog
+            </h2>
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted">
+              {backlog.length} งาน · {sumPoints(backlog)} pts
+            </span>
             {canManageSprint && (
               <button
                 type="button"
                 onClick={() => setForm("create")}
-                className="btn-block rounded-lg border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+                className="btn-block ml-auto shrink-0 border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
               >
                 + สร้าง Sprint
               </button>

@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { requireUser } from "@/server/auth/session";
 import { listProjectsForUser } from "@/server/services/project.service";
+import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
+import { projectBadgeStyle } from "@/lib/project-tone";
 
 export const metadata = { title: "โปรเจกต์ · แพลนเอง" };
 
@@ -10,37 +12,57 @@ export default async function ProjectsPage() {
   const projects = await listProjectsForUser(userId);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">โปรเจกต์</h1>
-        <Link
-          href="/projects/new"
-          className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
-        >
-          + สร้างโปรเจกต์
-        </Link>
-      </div>
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <PageHeader
+        title="โปรเจกต์ทั้งหมด"
+        tone="var(--brick)"
+        description="ทุกโปรเจกต์ที่คุณเป็นสมาชิกอยู่ กดที่โปรเจกต์เพื่อเข้าบอร์ดของทีมนั้น"
+        actions={
+          <Link
+            href="/projects/new"
+            className="btn-block border-[3px] border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-hover"
+          >
+            + สร้างโปรเจกต์
+          </Link>
+        }
+      />
 
       {projects.length === 0 ? (
-        <p className="text-foreground/60">
-          ยังไม่มีโปรเจกต์ — เริ่มด้วยการสร้างโปรเจกต์แรกของคุณ
-        </p>
+        <EmptyState
+          title="ยังไม่มีโปรเจกต์"
+          hint="โปรเจกต์คือที่เก็บงานของทีมหนึ่งชุด มีบอร์ด backlog และรายงานของตัวเอง"
+          action={
+            <Link
+              href="/projects/new"
+              className="btn-block border-[3px] border-border-strong bg-accent px-5 py-2 text-sm font-bold text-white hover:bg-accent-hover"
+            >
+              สร้างโปรเจกต์แรก
+            </Link>
+          }
+        />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
-            <li key={p.key}>
-              <Link
-                href={`/projects/${p.key}`}
-                className="flex items-center gap-3 rounded-lg border border-foreground/10 px-4 py-3 hover:bg-foreground/5"
+            <Link
+              key={p.key}
+              href={`/projects/${p.key}/board`}
+              className="block-edge flex items-center gap-3 border-[3px] border-border-strong bg-surface px-4 py-3 transition-colors hover:bg-surface-hover"
+            >
+              <span
+                className="pixel-label flex h-9 w-9 shrink-0 items-center justify-center border"
+                style={projectBadgeStyle(p.key)}
               >
-                <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-pixel">
+                {p.key.slice(0, 2)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{p.name}</p>
+                <p className="truncate font-pixel text-xs text-muted">
                   {p.key}
-                </span>
-                <span className="font-medium">{p.name}</span>
-              </Link>
-            </li>
+                </p>
+              </div>
+            </Link>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
