@@ -107,7 +107,7 @@ export function GlobalCreate({
     return (
       <Link
         href="/projects/new"
-        className="btn-block flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
+        className="btn-block flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
       >
         <PlusIcon className="h-4 w-4" />
         {label}
@@ -120,7 +120,7 @@ export function GlobalCreate({
       <button
         type="button"
         onClick={openModal}
-        className="btn-block flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
+        className="btn-block flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
       >
         <PlusIcon className="h-4 w-4" />
         {label}

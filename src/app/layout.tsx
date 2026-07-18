@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, IBM_Plex_Mono, Mitr } from "next/font/google";
+import { IBM_Plex_Sans_Thai, IBM_Plex_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 
@@ -16,16 +16,9 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
-// ฟอนต์หัวข้อ — Mitr กลมหนาแบบเกม รองรับไทยเต็ม (ใช้เฉพาะหัวข้อ ไม่ใช้กับเนื้อความ)
-const display = Mitr({
-  variable: "--font-app-display",
-  subsets: ["thai", "latin"],
-  weight: ["500", "600", "700"],
-});
-
 export const metadata: Metadata = {
   title: "แพลนเอง (Peng)",
-  description: "เครื่องมือวางแผนงานสไตล์ Jira",
+  description: "เครื่องมือวางแผนและติดตามงานของทีม ใช้ภาษาไทยทั้งระบบ",
 };
 
 const THEME_COOKIE = "peng_theme";
@@ -43,7 +36,7 @@ export default async function RootLayout({
     <html
       lang="th"
       data-theme={dataTheme}
-      className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`}
+      className={`${sans.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

@@ -340,7 +340,7 @@ function Row({
         if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
         router.push(`/projects/${projectKey}/issues/${card.key}`);
       }}
-      className={`group flex items-center gap-2.5 rounded-xl border-2 border-border bg-background px-3 py-2.5 text-sm shadow-sm transition-shadow hover:shadow-md ${
+      className={`group flex items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2.5 text-sm shadow-sm transition-shadow hover:shadow-md ${
         canRank ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
       } ${isDragging ? "opacity-40" : ""}`}
       {...(canRank ? { ...listeners, ...attributes } : {})}
@@ -398,13 +398,13 @@ function Container({
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-14 flex-col gap-2 rounded-2xl border-2 p-2.5 transition-colors ${
+      className={`flex min-h-14 flex-col gap-2 rounded-2xl border p-2.5 transition-colors ${
         isOver ? "border-accent bg-accent-soft" : "border-border bg-surface"
       }`}
     >
       {children}
       {empty && (
-        <p className="rounded-xl border-2 border-dashed border-border px-1 py-5 text-center text-xs text-muted">
+        <p className="rounded-xl border border-dashed border-border px-1 py-5 text-center text-xs text-muted">
           ลากงานมาวางที่นี่
         </p>
       )}
@@ -655,7 +655,7 @@ export default function BacklogClient({
                   <button
                     type="button"
                     onClick={() => setForm(s)}
-                    className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+                    className="btn-block rounded-lg border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
                   >
                     แก้ไข
                   </button>
@@ -665,7 +665,7 @@ export default function BacklogClient({
                       onClick={() =>
                         sprintAction(`/api/sprints/${s._id}/start`)
                       }
-                      className="btn-block rounded-full bg-pipe px-3.5 py-1.5 text-xs font-semibold text-white"
+                      className="btn-block rounded-lg bg-pipe px-3.5 py-1.5 text-xs font-semibold text-white"
                     >
                       เริ่ม Sprint
                     </button>
@@ -678,7 +678,7 @@ export default function BacklogClient({
                           moveUnfinishedTo: "backlog",
                         })
                       }
-                      className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+                      className="btn-block rounded-lg border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
                     >
                       ปิด Sprint
                     </button>
@@ -718,7 +718,7 @@ export default function BacklogClient({
               <button
                 type="button"
                 onClick={() => setForm("create")}
-                className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+                className="btn-block rounded-lg border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
               >
                 + สร้าง Sprint
               </button>

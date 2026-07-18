@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-import { PengMascot } from "@/components/brand/Brand";
-
 /**
  * หัวหน้าเพจมาตรฐาน — ชื่อหน้า + คำอธิบายว่าหน้านี้ใช้ทำอะไร + ปุ่มการกระทำหลัก
  * ทุกหน้าในแอปควรใช้ตัวนี้ ผู้ใช้จะได้รู้ทันทีว่าเข้ามาแล้วทำอะไรได้
@@ -18,7 +16,7 @@ export function PageHeader({
   breadcrumb?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b-2 border-border pb-4">
+    <div className="flex flex-col gap-2 border-b border-border pb-4">
       {breadcrumb && (
         <div className="flex items-center gap-2 text-sm text-muted">
           {breadcrumb}
@@ -48,7 +46,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border-2 border-border bg-surface p-6">
+    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-6">
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-lg font-bold">{title}</h2>
         {description && <p className="text-sm text-muted">{description}</p>}
@@ -59,24 +57,32 @@ export function Section({
 }
 
 /**
- * สถานะว่าง — มาสคอตกับข้อความบอกว่าต้องทำอะไรต่อ
+ * สถานะว่าง — บอกว่าหน้านี้ว่างเพราะอะไรและต้องทำอะไรต่อ
  * หน้าว่างที่ไม่มีคำแนะนำคือจุดที่ผู้ใช้หลงบ่อยที่สุด
  */
 export function EmptyState({
+  icon,
   title,
   hint,
   action,
 }: {
+  icon?: ReactNode;
   title: string;
   hint?: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-border bg-surface px-6 py-12 text-center">
-      <PengMascot className="h-20 w-auto opacity-90" float />
-      <p className="font-display text-base font-bold">{title}</p>
-      {hint && <p className="max-w-md text-sm text-muted">{hint}</p>}
-      {action}
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-surface px-6 py-14 text-center">
+      {icon && (
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+          {icon}
+        </span>
+      )}
+      <p className="text-base font-semibold">{title}</p>
+      {hint && (
+        <p className="max-w-md text-sm leading-relaxed text-muted">{hint}</p>
+      )}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

@@ -84,7 +84,7 @@ function UserMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border-2 border-border bg-background py-1 shadow-lg"
+          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-background py-1 shadow-lg"
         >
           <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
             <Avatar id={userId} name={display} image={userImage} size="md" />
@@ -131,7 +131,7 @@ function NavItem({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-sm transition-colors ${
+      className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
         active
           ? "bg-accent-soft font-semibold text-accent"
           : "text-foreground/80 hover:bg-surface-hover"
@@ -146,7 +146,7 @@ function NavItem({
 /** ตัวย่อ key เป็น badge สี่เหลี่ยม (เหมือน avatar โปรเจกต์ของ Jira) */
 function ProjectBadge({ pkey }: { pkey: string }) {
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/15 font-display text-[10px] font-bold uppercase text-accent">
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent/15 text-[10px] font-bold text-accent uppercase">
       {pkey.slice(0, 2)}
     </span>
   );
@@ -175,17 +175,17 @@ export function AppShell({
     currentKey ? pathname === `/projects/${currentKey}${suffix}` : false;
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-dvh">
       {/* Sidebar */}
-      <aside className="flex w-60 shrink-0 flex-col border-r-2 border-border bg-surface">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
         <Link
           href="/dashboard"
-          className="flex h-14 items-center gap-2.5 border-b-2 border-border px-4"
+          className="flex h-14 items-center gap-2.5 border-b border-border px-4"
         >
           <PengLogo name={dict.app.name} />
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
           <NavItem
             href="/dashboard"
             active={pathname === "/dashboard"}
@@ -206,14 +206,14 @@ export function AppShell({
           />
 
           {currentProject && (
-            <div className="mt-4">
-              <div className="flex items-center gap-2 px-2.5 py-1.5">
+            <div className="mt-5">
+              <div className="flex h-9 items-center gap-2 px-3">
                 <ProjectBadge pkey={currentProject.key} />
                 <span className="truncate text-sm font-semibold">
                   {currentProject.name}
                 </span>
               </div>
-              <div className="mt-0.5 flex flex-col gap-0.5">
+              <div className="mt-1 flex flex-col gap-1">
                 <NavItem
                   href={`/projects/${currentProject.key}/roadmap`}
                   active={pathname.startsWith(
@@ -257,16 +257,16 @@ export function AppShell({
           )}
 
           {projects.length > 0 && (
-            <div className="mt-4">
-              <p className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            <div className="mt-5">
+              <p className="px-3 pt-2 pb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
                 {dict.nav.myProjects}
               </p>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1">
                 {projects.map((p) => (
                   <Link
                     key={p.key}
                     href={`/projects/${p.key}`}
-                    className={`flex items-center gap-2.5 rounded-full px-3 py-1.5 text-sm transition-colors ${
+                    className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
                       p.key === currentKey
                         ? "font-medium text-foreground"
                         : "text-foreground/70 hover:bg-surface-hover"
@@ -281,10 +281,10 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="border-t-2 border-border p-3">
+        <div className="border-t border-border p-3">
           <Link
             href="/projects/new"
-            className="btn-block flex items-center justify-center gap-1.5 rounded-full bg-pipe px-3 py-2 text-sm font-semibold text-white hover:bg-[color-mix(in_srgb,var(--pipe)_88%,#000)]"
+            className="btn-block flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
           >
             <PlusIcon className="h-4 w-4" />
             {dict.nav.projects}
@@ -294,7 +294,7 @@ export function AppShell({
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b-2 border-border px-6">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-6">
           <div className="flex flex-1 justify-start">
             <GlobalSearch dict={dict.search} />
           </div>

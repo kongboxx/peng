@@ -11,7 +11,7 @@ import { Avatar } from "@/components/ui/Avatar";
 const initialState: ProfileFormState = {};
 
 const inputClass =
-  "rounded-xl border-2 border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent";
+  "rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8MB ก่อนย่อ
 
@@ -86,7 +86,7 @@ export function ProfileForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-6 rounded-2xl border-2 border-border bg-surface p-6"
+      className="flex flex-col gap-6 rounded-2xl border border-border bg-surface p-6"
       noValidate
     >
       {state.ok && (
@@ -119,7 +119,7 @@ export function ProfileForm({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="btn-block rounded-full border-2 border-border bg-background px-4 py-1.5 text-sm font-semibold transition-colors hover:bg-surface-hover"
+              className="btn-block rounded-lg border border-border bg-background px-4 py-1.5 text-sm font-semibold transition-colors hover:bg-surface-hover"
             >
               อัปโหลดรูป
             </button>
@@ -182,7 +182,7 @@ export function ProfileForm({
       <button
         type="submit"
         disabled={pending}
-        className="btn-block self-start rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+        className="btn-block self-start rounded-lg bg-accent px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
       >
         {pending ? "กำลังบันทึก…" : "บันทึก"}
       </button>

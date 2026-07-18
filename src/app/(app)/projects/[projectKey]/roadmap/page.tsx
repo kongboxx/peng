@@ -40,7 +40,7 @@ export default async function ProjectRoadmapPage({ params }: Props) {
         actions={
           <Link
             href={`/projects/${project.key}/issues/new`}
-            className="btn-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+            className="btn-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
           >
             + สร้างงาน
           </Link>
@@ -54,26 +54,20 @@ export default async function ProjectRoadmapPage({ params }: Props) {
           action={
             <Link
               href={`/projects/${project.key}/issues/new`}
-              className="btn-block mt-1 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+              className="btn-block mt-1 rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
             >
               สร้างงาน แล้วเลือกชนิดเป็น Epic
             </Link>
           }
         />
       ) : (
-        <>
-          <p className="text-sm text-muted">
-            แถบเส้นประ = วันที่ระบบอนุมานให้ (ยังไม่ได้ตั้งวันเริ่ม/กำหนดส่ง) —
-            เปิดงาน Epic แล้วตั้ง “วันเริ่ม” และ “กำหนดส่ง” เพื่อวางแผนบน
-            timeline ให้แม่นยำ
-          </p>
-          <RoadmapTimeline
-            projectKey={project.key}
-            epics={epics}
-            now={now}
-            locale={locale}
-          />
-        </>
+        // คำอธิบายสัญลักษณ์อยู่ใต้ตาราง ไม่ต้องมีย่อหน้านำอีก
+        <RoadmapTimeline
+          projectKey={project.key}
+          epics={epics}
+          now={now}
+          locale={locale}
+        />
       )}
     </div>
   );

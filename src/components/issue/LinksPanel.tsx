@@ -146,7 +146,7 @@ export function LinksPanel({
       {canEdit && adding && (
         <div
           ref={boxRef}
-          className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-surface p-3"
+          className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3"
         >
           <div className="flex flex-wrap items-center gap-2">
             <select

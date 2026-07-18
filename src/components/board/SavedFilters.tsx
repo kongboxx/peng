@@ -124,7 +124,7 @@ export function SavedFilters({
       </button>
 
       {open && (
-        <div className="absolute z-20 mt-1 w-64 rounded-2xl border-2 border-border bg-background py-1 shadow-lg">
+        <div className="absolute z-20 mt-1 w-64 rounded-2xl border border-border bg-background py-1 shadow-lg">
           {filters.length === 0 ? (
             <p className="px-3 py-2 text-xs text-muted">
               ยังไม่มีตัวกรองที่บันทึกไว้

@@ -147,7 +147,7 @@ export function GlobalSearch({ dict }: { dict: SearchDict }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="w-full rounded-full border-2 border-border bg-background py-1.5 pl-8 pr-8 text-sm outline-none transition-colors focus:border-accent"
+          className="w-full rounded-full border border-border bg-background py-1.5 pl-8 pr-8 text-sm outline-none transition-colors focus:border-accent"
         />
         {!query && (
           <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-surface px-1.5 text-[11px] text-muted sm:block">
@@ -160,7 +160,7 @@ export function GlobalSearch({ dict }: { dict: SearchDict }) {
         <div
           id="global-search-list"
           role="listbox"
-          className="absolute z-30 mt-1 w-full overflow-hidden rounded-2xl border-2 border-border bg-background shadow-lg"
+          className="absolute z-30 mt-1 w-full overflow-hidden rounded-2xl border border-border bg-background shadow-lg"
         >
           {loading && results.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted">{dict.searching}</p>

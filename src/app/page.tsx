@@ -14,21 +14,13 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { LandingEffects } from "@/components/landing/LandingEffects";
-import { PengLogo, PengMascot } from "@/components/brand/Brand";
-import {
-  Bush,
-  BrickBlock,
-  Cloud,
-  Coin,
-  Pipe,
-  QBlock,
-  Star,
-} from "@/components/landing/scenery";
+import { GrassBand } from "@/components/landing/scenery";
+import { PengLogo } from "@/components/brand/Brand";
 
 export const metadata = {
-  title: "แพลนเอง (Peng) — วางแผนงานสไตล์ Jira",
+  title: "แพลนเอง (Peng) — วางแผนงานของทีม",
   description:
-    "เครื่องมือวางแผนและติดตามงานสไตล์ Jira: บอร์ด, backlog และรายงานสรุปในที่เดียว",
+    "เครื่องมือวางแผนและติดตามงานสำหรับทีมเล็ก: บอร์ด backlog roadmap และรายงาน ใช้ภาษาไทยทั้งระบบ",
 };
 
 const features = [
@@ -39,8 +31,8 @@ const features = [
   },
   {
     icon: BacklogIcon,
-    title: "Backlog & Sprint",
-    desc: "จัดลำดับความสำคัญ วาง story point แล้วปิด sprint ได้ตามจริง",
+    title: "Backlog และ Sprint",
+    desc: "จัดลำดับความสำคัญ วาง story point แล้วปิดรอบงานได้ตามจริง",
   },
   {
     icon: RoadmapIcon,
@@ -50,7 +42,7 @@ const features = [
   {
     icon: ReportIcon,
     title: "รายงานสรุป",
-    desc: "Burndown ความคืบหน้า และภาระของทีม สรุปให้ในหน้าเดียว",
+    desc: "Burndown ความคืบหน้า และภาระของแต่ละคน สรุปให้ในหน้าเดียว",
   },
   {
     icon: SearchIcon,
@@ -64,32 +56,24 @@ const features = [
   },
 ];
 
-const tools = [
+const steps = [
   {
-    tag: "ด่าน 1",
-    tone: "pipe",
     title: "วางแผน",
     desc: "ตั้งโปรเจกต์ ใส่งานลง backlog แล้วจัดลำดับว่าอะไรควรทำก่อน",
   },
   {
-    tag: "ด่าน 2",
-    tone: "accent",
     title: "ลงมือ",
-    desc: "เปิด sprint ลากการ์ดบนบอร์ด ทีมเห็นตรงกันว่าใครถืองานไหนอยู่",
+    desc: "เปิดรอบงาน ลากการ์ดบนบอร์ด ทีมเห็นตรงกันว่าใครถืองานไหนอยู่",
   },
   {
-    tag: "ด่าน 3",
-    tone: "coin",
     title: "วัดผล",
-    desc: "ปิด sprint อ่านรายงาน แล้วเอาสิ่งที่เรียนรู้ไปใช้กับรอบถัดไป",
+    desc: "ปิดรอบงาน อ่านรายงาน แล้วเอาสิ่งที่เรียนรู้ไปใช้กับรอบถัดไป",
   },
-] as const;
+];
 
-const toneClass = {
-  pipe: "bg-pipe-soft text-pipe ring-pipe/30",
-  accent: "bg-accent-soft text-accent ring-accent/30",
-  coin: "bg-coin-soft text-[color-mix(in_srgb,var(--coin)_65%,#000)] ring-coin/40",
-} as const;
+/** ระยะห่างมาตรฐานของทุก section — ใช้ค่าเดียวกันหมดเพื่อให้จังหวะหน้าสม่ำเสมอ */
+const SECTION = "px-6 py-20 sm:px-8 sm:py-28";
+const CONTAINER = "mx-auto w-full max-w-6xl";
 
 interface Props {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -107,19 +91,19 @@ export default async function Home({ searchParams }: Props) {
   // ใน (auth)/actions.ts (safeRedirectTarget) ที่นี่แค่ส่งผ่านดิบ ๆ
   const next = typeof sp.next === "string" ? sp.next : undefined;
 
+  const primaryCta = isLoggedIn ? "/dashboard" : "/?auth=register";
+
   return (
     <div className="flex min-h-full flex-col overflow-x-clip">
       <LandingEffects />
 
       {/* ---------- แถบบนสุด ---------- */}
-      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+        <div
+          className={`${CONTAINER} flex h-16 items-center justify-between px-6 sm:px-8`}
+        >
           <Link href="/">
-            <PengLogo
-              name="แพลนเอง"
-              markClassName="h-9 w-9"
-              textClassName="text-lg"
-            />
+            <PengLogo name="แพลนเอง" textClassName="text-lg" />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -127,12 +111,11 @@ export default async function Home({ searchParams }: Props) {
               ["#about", "แนะนำ"],
               ["#features", "ความสามารถ"],
               ["#flow", "วิธีใช้"],
-              ["#start", "เริ่มใช้งาน"],
             ].map(([href, label]) => (
               <a
                 key={href}
                 href={href}
-                className="rounded-full px-3.5 py-1.5 text-sm font-medium text-foreground/75 transition-colors hover:bg-surface-hover hover:text-foreground"
+                className="rounded-lg px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
               >
                 {label}
               </a>
@@ -143,7 +126,7 @@ export default async function Home({ searchParams }: Props) {
             <ThemeToggle />
             <Link
               href={isLoggedIn ? "/dashboard" : "/?auth=login"}
-              className="btn-block rounded-full bg-fire px-5 py-2 text-sm font-semibold text-white hover:bg-[color-mix(in_srgb,var(--fire)_88%,#000)]"
+              className="btn-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
             >
               {isLoggedIn ? "แดชบอร์ด" : "เข้าสู่ระบบ"}
             </Link>
@@ -153,101 +136,71 @@ export default async function Home({ searchParams }: Props) {
 
       <main className="flex flex-1 flex-col">
         {/* ---------- ฮีโร่ ---------- */}
-        <section className="sky-gradient relative overflow-hidden pt-16 pb-32 sm:pt-24 sm:pb-40">
-          {/* เมฆลอย — ก้อนใหญ่อยู่ใกล้เลยลอยเร็วกว่า ก้อนเล็กอยู่ไกลลอยช้า เกิดความลึก
-              (กำหนดขนาดด้วย h/w ไม่ใช้ scale เพราะ transform จะถูก animation ทับ) */}
-          <Cloud className="anim-drift absolute top-8 left-0 h-10 w-28 [animation-duration:26s]" />
-          <Cloud className="anim-drift absolute top-28 left-0 h-7 w-[4.5rem] [animation-duration:38s] [animation-delay:-12s]" />
-          <Cloud className="anim-drift absolute top-20 left-0 h-5 w-14 opacity-80 [animation-duration:52s] [animation-delay:-30s]" />
-          <Cloud className="anim-drift absolute top-44 left-0 h-6 w-16 opacity-70 [animation-duration:46s] [animation-delay:-5s]" />
-
-          {/* บล็อกลอย — ขยับตาม scroll */}
+        <section className="sky-gradient relative overflow-hidden">
           <div
-            data-parallax="-0.12"
-            className="pointer-events-none absolute top-24 right-[8%] hidden gap-2 lg:flex"
+            className={`${CONTAINER} grid items-center gap-14 px-6 pt-20 pb-28 sm:px-8 sm:pt-28 sm:pb-36 lg:grid-cols-[1fr_1fr]`}
           >
-            <BrickBlock />
-            <QBlock className="pointer-events-auto" />
-            <BrickBlock />
-          </div>
-          <Star className="absolute top-40 right-[28%] hidden h-9 w-9 lg:block" />
-          <Coin className="absolute top-[8.5rem] right-[20%] hidden lg:inline-flex" />
-
-          <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="reveal flex flex-col items-start gap-6">
-              <span className="inline-flex items-center gap-2 rounded-full bg-background/80 px-4 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/25">
-                <Coin spin={false} className="h-4 w-4" />
-                วางแผนงานสไตล์ Jira ในภาษาไทย
+              <span className="rounded-lg bg-background/70 px-3 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/20">
+                วางแผนงานของทีม เป็นภาษาไทยทั้งระบบ
               </span>
-              <h1 className="font-display text-4xl font-bold sm:text-5xl lg:text-6xl">
-                เปลี่ยนกองงานยุ่ง
+              <h1 className="text-4xl font-semibold sm:text-5xl">
+                งานทั้งทีมอยู่ที่เดียว
                 <br />
-                ให้เป็น <span className="text-fire">ด่านที่ผ่านได้</span>
+                รู้ทันทีว่าค้างตรงไหน
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-foreground/80 sm:text-lg">
-                แพลนเอง (Peng) รวมบอร์ด, backlog, roadmap
-                และรายงานความคืบหน้าไว้ในแอปเดียว — รู้ทันทีว่าใครทำอะไร
-                ค้างตรงไหน และงานจะเสร็จเมื่อไหร่
-                เริ่มใช้ได้เลยไม่ต้องตั้งค่าให้ยุ่งยาก
+              <p className="max-w-lg text-base leading-relaxed text-foreground/75 sm:text-lg">
+                แพลนเองรวมบอร์ด backlog roadmap
+                และรายงานความคืบหน้าไว้ในแอปเดียว ตั้งค่าเสร็จภายในไม่กี่นาที
+                แล้วเริ่มใช้กับทีมได้เลย
               </p>
               <div className="flex flex-col gap-3 sm:flex-row">
-                {isLoggedIn ? (
-                  <Link
-                    href="/dashboard"
-                    className="btn-block rounded-full bg-accent px-7 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
-                  >
-                    เข้าสู่แดชบอร์ด
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      href="/?auth=register"
-                      className="btn-block rounded-full bg-pipe px-7 py-3 text-sm font-semibold text-white hover:bg-[color-mix(in_srgb,var(--pipe)_88%,#000)]"
-                    >
-                      เริ่มใช้ฟรี
-                    </Link>
-                    <Link
-                      href="/?auth=login"
-                      className="btn-block rounded-full bg-accent px-7 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
-                    >
-                      เข้าสู่ระบบ
-                    </Link>
-                  </>
-                )}
+                <Link
+                  href={primaryCta}
+                  className="btn-block rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
+                >
+                  {isLoggedIn ? "เข้าสู่แดชบอร์ด" : "เริ่มใช้ฟรี"}
+                </Link>
+                <a
+                  href="#features"
+                  className="rounded-lg border border-border bg-surface px-6 py-3 text-center text-sm font-semibold transition-colors hover:bg-surface-hover"
+                >
+                  ดูความสามารถ
+                </a>
               </div>
             </div>
 
-            {/* ภาพจำลองบอร์ด — แทนตัวละคร ใช้ของจริงที่แอปทำได้ */}
+            {/* ตัวอย่างบอร์ด — บอกว่าแอปหน้าตายังไงดีกว่าใส่ภาพประกอบ */}
             <div className="reveal hidden lg:block">
-              <div className="block-edge tilt-card rounded-2xl border-2 border-border bg-surface p-4">
-                <div className="mb-3 flex items-center gap-1.5">
-                  {["bg-fire", "bg-coin", "bg-pipe"].map((c) => (
-                    <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
-                  ))}
-                  <span className="ml-2 font-mono text-[11px] text-muted">
-                    PENG / board
+              <div className="block-edge overflow-hidden rounded-xl border border-border bg-surface">
+                <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+                  <span className="h-2 w-2 rounded-full bg-muted/50" />
+                  <span className="h-2 w-2 rounded-full bg-muted/50" />
+                  <span className="h-2 w-2 rounded-full bg-muted/50" />
+                  <span className="ml-2 font-mono text-xs text-muted">
+                    PENG / บอร์ด
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-3 p-4">
                   {[
-                    { name: "ต้องทำ", tone: "bg-surface-hover", n: 3 },
-                    { name: "กำลังทำ", tone: "bg-accent-soft", n: 2 },
-                    { name: "เสร็จ", tone: "bg-pipe-soft", n: 4 },
+                    { name: "ต้องทำ", n: 3, tone: "bg-muted/40" },
+                    { name: "กำลังทำ", n: 2, tone: "bg-accent" },
+                    { name: "เสร็จ", n: 3, tone: "bg-pipe" },
                   ].map((col) => (
-                    <div
-                      key={col.name}
-                      className={`flex flex-col gap-2 rounded-xl p-2 ${col.tone}`}
-                    >
-                      <p className="px-1 text-[11px] font-semibold text-muted">
+                    <div key={col.name} className="flex flex-col gap-2">
+                      <p className="px-0.5 text-xs font-semibold text-muted">
                         {col.name}
                       </p>
                       {Array.from({ length: col.n }).map((_, i) => (
                         <div
                           key={i}
-                          className="rounded-2xl border-2 border-border bg-background p-2"
+                          className="flex flex-col gap-2 rounded-lg border border-border bg-background p-2.5"
                         >
-                          <span className="block h-1.5 w-4/5 rounded-full bg-foreground/25" />
-                          <span className="mt-1.5 block h-1.5 w-3/5 rounded-full bg-foreground/15" />
+                          <span className="block h-1.5 w-4/5 rounded-full bg-foreground/20" />
+                          <span className="block h-1.5 w-3/5 rounded-full bg-foreground/10" />
+                          <span
+                            className={`h-1.5 w-6 rounded-full ${col.tone}`}
+                          />
                         </div>
                       ))}
                     </div>
@@ -257,75 +210,47 @@ export default async function Home({ searchParams }: Props) {
             </div>
           </div>
 
-          {/* พื้นด่าน — ท่อ พุ่มไม้ แล้วปิดด้วยแถบหญ้า */}
-          <div className="pointer-events-none absolute right-0 bottom-6 left-0 flex items-end justify-between px-[6%]">
-            <Bush className="hidden sm:block" />
-            {/* มาสคอตยืนบนพื้นด่าน — เพนกวิน มาจากเสียง "เพน" ในชื่อแพลนเอง */}
-            <PengMascot className="hidden h-28 w-auto sm:block" float />
-            <Pipe className="hidden md:flex" />
-            <Bush className="hidden scale-75 sm:block" />
-          </div>
-          <div className="ground-strip absolute right-0 bottom-0 left-0 h-8" />
+          {/* แถบหญ้าปิดท้ายฮีโร่ */}
+          <GrassBand className="absolute right-0 bottom-0 left-0 h-10 sm:h-14" />
         </section>
 
         {/* ---------- แนะนำ ---------- */}
-        <section id="about" className="scroll-mt-20 px-5 py-20 sm:px-8">
-          <div className="reveal mx-auto max-w-3xl rounded-[2.5rem] border-2 border-border bg-surface px-8 py-12 text-center block-edge">
-            <span className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft">
-              <BoardIcon className="h-5 w-5 text-accent" />
-            </span>
-            <h2 className="font-display text-3xl font-bold sm:text-4xl">
+        <section id="about" className={`${SECTION} scroll-mt-16`}>
+          <div className={`${CONTAINER} reveal max-w-3xl text-center`}>
+            <h2 className="text-3xl font-semibold sm:text-4xl">
               แพลนเองคืออะไร
             </h2>
-            <p className="mx-auto mt-4 max-w-2xl leading-relaxed text-muted">
-              เครื่องมือวางแผนงานที่ตัดส่วนเกินของ Jira ออก
-              เหลือไว้แต่สิ่งที่ทีมเล็กใช้จริงทุกวัน — บอร์ด, backlog, sprint
-              และรายงาน ใช้ภาษาไทยทั้งระบบ ตั้งค่าเสร็จภายในไม่กี่นาที
-              แล้วเริ่มลากการ์ดได้เลย
+            <p className="mt-5 text-base leading-relaxed text-muted sm:text-lg">
+              เครื่องมือวางแผนงานสำหรับทีมเล็กที่ไม่อยากเสียเวลาตั้งค่า
+              มีเท่าที่ใช้จริงทุกวัน — บอร์ด backlog รอบงาน และรายงาน
+              ทุกเมนูเป็นภาษาไทย ไม่ต้องแปลศัพท์ให้ทีมฟังก่อนเริ่มใช้
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href={isLoggedIn ? "/dashboard" : "/?auth=register"}
-                className="btn-block rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
-              >
-                {isLoggedIn ? "ไปที่แดชบอร์ด" : "ลองเลย"}
-              </Link>
-              <a
-                href="#features"
-                className="rounded-full border-2 border-border px-6 py-2.5 text-sm font-semibold transition-colors hover:bg-surface-hover"
-              >
-                ดูความสามารถ
-              </a>
-            </div>
           </div>
         </section>
 
         {/* ---------- ความสามารถ ---------- */}
         <section
           id="features"
-          className="scroll-mt-20 bg-accent-soft/45 px-5 py-20 sm:px-8"
+          className={`${SECTION} scroll-mt-16 border-y border-border bg-surface`}
         >
-          <div className="mx-auto max-w-6xl">
-            <div className="reveal mb-12 text-center">
-              <h2 className="font-display text-3xl font-bold sm:text-4xl">
-                ความสามารถ
-              </h2>
-              <p className="mt-3 text-muted">
+          <div className={CONTAINER}>
+            <div className="reveal mb-14 max-w-2xl">
+              <h2 className="text-3xl font-semibold sm:text-4xl">ความสามารถ</h2>
+              <p className="mt-4 text-base leading-relaxed text-muted">
                 ของทุกอย่างที่ทีมต้องใช้ อยู่ในที่เดียว
+                ไม่ต้องสลับหลายเครื่องมือ
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
               {features.map(({ icon: Icon, title, desc }) => (
                 <div
                   key={title}
-                  className="reveal block-edge flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-6 transition-transform hover:-translate-y-1 motion-reduce:hover:translate-y-0"
+                  className="reveal flex flex-col gap-3 bg-surface p-7 transition-colors hover:bg-surface-hover"
                 >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-coin-soft text-[color-mix(in_srgb,var(--coin)_60%,#000)]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="font-display text-lg font-semibold">
-                    {title}
-                  </h3>
+                  <h3 className="text-base font-semibold">{title}</h3>
                   <p className="text-sm leading-relaxed text-muted">{desc}</p>
                 </div>
               ))}
@@ -333,70 +258,55 @@ export default async function Home({ searchParams }: Props) {
           </div>
         </section>
 
-        {/* ---------- วิธีใช้ (3 ด่าน) ---------- */}
-        <section id="flow" className="scroll-mt-20 px-5 py-20 sm:px-8">
-          <div className="mx-auto max-w-6xl">
-            <div className="reveal mb-12 text-center">
-              <h2 className="font-display text-3xl font-bold sm:text-4xl">
+        {/* ---------- วิธีใช้ ---------- */}
+        <section id="flow" className={`${SECTION} scroll-mt-16`}>
+          <div className={CONTAINER}>
+            <div className="reveal mb-14 max-w-2xl">
+              <h2 className="text-3xl font-semibold sm:text-4xl">
                 ใช้งานยังไง
               </h2>
-              <p className="mt-3 text-muted">สามด่าน วนซ้ำได้ทุก sprint</p>
+              <p className="mt-4 text-base leading-relaxed text-muted">
+                สามขั้น วนซ้ำได้ทุกรอบงาน
+              </p>
             </div>
-            <div className="grid gap-5 md:grid-cols-3">
-              {tools.map((t, i) => (
-                <div
-                  key={t.title}
-                  className="reveal block-edge tilt-card relative rounded-2xl border-2 border-border bg-surface p-7"
-                  style={{ transitionDelay: `${i * 70}ms` }}
+            <ol className="grid gap-8 md:grid-cols-3">
+              {steps.map((s, i) => (
+                <li
+                  key={s.title}
+                  className="reveal flex flex-col gap-3 border-t-2 border-accent pt-5"
+                  style={{ transitionDelay: `${i * 80}ms` }}
                 >
-                  <span
-                    className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${toneClass[t.tone]}`}
-                  >
-                    {t.tag}
+                  <span className="font-mono text-sm font-semibold text-accent">
+                    {String(i + 1).padStart(2, "0")}
                   </span>
-                  <h3 className="mt-4 font-display text-2xl font-bold">
-                    {t.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
-                    {t.desc}
-                  </p>
-                  <span className="pointer-events-none absolute -top-3 -right-3 font-display text-5xl font-bold text-foreground/[0.07]">
-                    {i + 1}
-                  </span>
-                </div>
+                  <h3 className="text-xl font-semibold">{s.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted">{s.desc}</p>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </section>
 
         {/* ---------- ชวนเริ่มใช้ ---------- */}
-        <section
-          id="start"
-          className="brick-pattern scroll-mt-20 px-5 py-20 sm:px-8"
-        >
-          <div className="reveal mx-auto max-w-3xl rounded-[2.5rem] border-2 border-border bg-background px-8 py-12 text-center block-edge">
-            <div className="mb-5 flex items-center justify-center gap-3">
-              <Coin />
-              <Star className="h-7 w-7" />
-              <Coin className="[animation-delay:-1s]" />
-            </div>
-            <h2 className="font-display text-3xl font-bold sm:text-4xl">
-              พร้อมเริ่มด่านแรกหรือยัง
+        <section className={`${SECTION} border-t border-border bg-surface`}>
+          <div className={`${CONTAINER} reveal max-w-2xl text-center`}>
+            <h2 className="text-3xl font-semibold sm:text-4xl">
+              เริ่มกับทีมของคุณวันนี้
             </h2>
-            <p className="mx-auto mt-3 max-w-xl leading-relaxed text-muted">
+            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">
               สมัครฟรี ไม่ต้องใช้บัตร สร้างโปรเจกต์แรกแล้วชวนทีมเข้ามาได้ทันที
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href={isLoggedIn ? "/dashboard" : "/?auth=register"}
-                className="btn-block rounded-full bg-pipe px-7 py-3 text-sm font-semibold text-white hover:bg-[color-mix(in_srgb,var(--pipe)_88%,#000)]"
+                href={primaryCta}
+                className="btn-block rounded-lg bg-accent px-7 py-3 text-sm font-semibold text-white hover:bg-accent-hover"
               >
                 {isLoggedIn ? "เข้าสู่แดชบอร์ด" : "สมัครใช้งานฟรี"}
               </Link>
               {!isLoggedIn && (
                 <Link
                   href="/?auth=login"
-                  className="rounded-full border-2 border-border bg-surface px-7 py-3 text-sm font-semibold transition-colors hover:bg-surface-hover"
+                  className="rounded-lg border border-border bg-background px-7 py-3 text-sm font-semibold transition-colors hover:bg-surface-hover"
                 >
                   มีบัญชีแล้ว
                 </Link>
@@ -407,28 +317,23 @@ export default async function Home({ searchParams }: Props) {
       </main>
 
       {/* ---------- ท้ายหน้า ---------- */}
-      <footer className="relative bg-surface pt-14">
-        <div className="ground-strip absolute top-0 right-0 left-0 h-5" />
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 pb-10 sm:grid-cols-3 sm:px-8">
+      <footer className="border-t border-border">
+        <div
+          className={`${CONTAINER} grid gap-10 px-6 py-14 sm:grid-cols-3 sm:px-8`}
+        >
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="block-edge flex h-9 w-9 items-center justify-center rounded-lg bg-fire font-display text-base font-bold text-white ring-2 ring-[color-mix(in_srgb,var(--fire)_55%,#000)]">
-                พ
-              </span>
-              <span className="font-display text-lg font-bold">แพลนเอง</span>
-            </div>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
+            <PengLogo name="แพลนเอง" textClassName="text-base" />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               เครื่องมือวางแผนและติดตามงานสำหรับทีมเล็ก ใช้ภาษาไทยทั้งระบบ
             </p>
           </div>
           <div>
-            <p className="font-display text-sm font-semibold">ทางลัด</p>
-            <ul className="mt-3 flex flex-col gap-2 text-sm text-muted">
+            <p className="text-sm font-semibold">ทางลัด</p>
+            <ul className="mt-4 flex flex-col gap-2.5 text-sm text-muted">
               {[
                 ["#about", "แนะนำ"],
                 ["#features", "ความสามารถ"],
                 ["#flow", "วิธีใช้"],
-                ["#start", "เริ่มใช้งาน"],
               ].map(([href, label]) => (
                 <li key={href}>
                   <a
@@ -442,8 +347,8 @@ export default async function Home({ searchParams }: Props) {
             </ul>
           </div>
           <div>
-            <p className="font-display text-sm font-semibold">บัญชี</p>
-            <ul className="mt-3 flex flex-col gap-2 text-sm text-muted">
+            <p className="text-sm font-semibold">บัญชี</p>
+            <ul className="mt-4 flex flex-col gap-2.5 text-sm text-muted">
               <li>
                 <Link
                   href={isLoggedIn ? "/dashboard" : "/?auth=login"}
@@ -465,7 +370,7 @@ export default async function Home({ searchParams }: Props) {
             </ul>
           </div>
         </div>
-        <div className="border-t border-border px-5 py-5 text-center text-xs text-muted sm:px-8">
+        <div className="border-t border-border px-6 py-6 text-center text-xs text-muted sm:px-8">
           แพลนเอง (Peng) · เครื่องมือวางแผนงานสำหรับทีม
         </div>
       </footer>

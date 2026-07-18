@@ -1,91 +1,78 @@
 /**
- * ชิ้นส่วนฉากประดับของหน้าแรก — วาดด้วย CSS/SVG ล้วน ไม่มีไฟล์ภาพและไม่มีตัวละคร
- * ทุกชิ้นเป็น decorative: aria-hidden เสมอ เพื่อไม่ให้ screen reader อ่านขยะ
+ * แถบหญ้า — วาดใบหญ้าทีละใบด้วย SVG ไม่ใช่แถบสีเรียบ
+ * ใบหญ้าสุ่มความสูง/ความเอน แต่สุ่มด้วยสูตรคงที่ (ไม่ใช้ Math.random)
+ * เพื่อให้ผลลัพธ์ฝั่ง server กับ client ตรงกัน ไม่เกิด hydration mismatch
  */
 
-/** ก้อนเมฆทรงสามก้อนซ้อน (ใช้ .puff จาก globals.css) */
-export function Cloud({ className = "" }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={`puff cloud-puff h-8 w-20 bg-white/90 dark:bg-white/12 ${className}`}
-    />
-  );
-}
+const H = 64; // ความสูงของ viewBox
+const W = 1440;
 
-/** พุ่มไม้ — ทรงเดียวกับเมฆแต่สีเขียว วางชิดพื้นหญ้า */
-export function Bush({ className = "" }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={`puff h-7 w-24 bg-[color-mix(in_srgb,var(--pipe)_88%,#000)] ${className}`}
-    />
-  );
+/** ตัวสุ่มแบบกำหนดผลได้ (LCG) — seed เดิมได้หญ้ากอเดิมเสมอ */
+function rng(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
 }
 
 /**
- * เหรียญ — วงกลมเหลืองมีขอบใน
- * @param spin หมุนหรือไม่ (ปิดไว้เมื่อวางแทรกในข้อความ ไม่งั้นดึงสายตาเกินไป)
+ * สร้าง path ของใบหญ้าหนึ่งชั้น
+ * @param count จำนวนใบ
+ * @param minH,maxH ช่วงความสูงของใบ
+ * @param lean ความเอนสูงสุด (ซ้าย/ขวา)
  */
-export function Coin({
-  className = "",
-  spin = true,
-}: {
-  className?: string;
-  spin?: boolean;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={`${spin ? "anim-coin" : ""} inline-flex h-7 w-7 items-center justify-center rounded-full bg-coin ring-2 ring-[color-mix(in_srgb,var(--coin)_60%,#000)] ${className}`}
-    >
-      <span className="h-3.5 w-1.5 rounded-full bg-[color-mix(in_srgb,var(--coin)_55%,#000)]" />
-    </span>
-  );
+function bladeLayer(
+  count: number,
+  seed: number,
+  minH: number,
+  maxH: number,
+  lean: number,
+): string {
+  const rand = rng(seed);
+  const step = W / count;
+  let d = "";
+  for (let i = 0; i < count; i++) {
+    // กระจายตำแหน่งรอบ ๆ ช่องของตัวเอง ไม่ให้เรียงเป็นระเบียบจนดูเป็นลาย
+    const x = i * step + rand() * step * 0.9;
+    const h = minH + rand() * (maxH - minH);
+    const tilt = (rand() - 0.5) * 2 * lean;
+    const w = 3 + rand() * 3; // ความหนาโคนใบ
+    const tipX = x + w / 2 + tilt;
+    d +=
+      `M${x.toFixed(1)},${H}` +
+      `Q${(x + tilt * 0.35).toFixed(1)},${(H - h * 0.55).toFixed(1)} ${tipX.toFixed(1)},${(H - h).toFixed(1)}` +
+      `Q${(x + w + tilt * 0.3).toFixed(1)},${(H - h * 0.45).toFixed(1)} ${(x + w).toFixed(1)},${H}Z`;
+  }
+  return d;
 }
 
-/** ดาว — SVG ห้าแฉก ลอยขึ้นลง */
-export function Star({ className = "" }: { className?: string }) {
+// คำนวณครั้งเดียวตอน import — ไม่ต้องคิดใหม่ทุก render
+const BACK = bladeLayer(150, 7, 22, 40, 7);
+const MID = bladeLayer(120, 21, 30, 52, 10);
+const FRONT = bladeLayer(90, 43, 38, 62, 13);
+
+/** แถบหญ้าเต็มความกว้าง — ใบซ้อนสามชั้นให้เกิดความลึก */
+export function GrassBand({ className = "" }: { className?: string }) {
   return (
     <svg
       aria-hidden
-      viewBox="0 0 24 24"
-      className={`anim-float text-coin ${className}`}
-      fill="currentColor"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      className={`block w-full ${className}`}
     >
-      <path d="M12 1.6l3.1 6.9 7.5.8-5.6 5 1.6 7.4L12 18l-6.6 3.7L7 14.3l-5.6-5 7.5-.8L12 1.6Z" />
+      {/* ชั้นดินบาง ๆ ปิดโคนใบ ไม่ให้เห็นเป็นเส้นตัดตรง */}
+      <rect
+        x="0"
+        y={H - 6}
+        width={W}
+        height="6"
+        fill="var(--grass-back)"
+        opacity="0.9"
+      />
+      <path d={BACK} fill="var(--grass-back)" />
+      <path d={MID} fill="var(--grass-mid)" />
+      <path d={FRONT} fill="var(--grass-front)" />
     </svg>
-  );
-}
-
-/** กล่องปริศนา "?" — สัญลักษณ์ของสิ่งที่ยังไม่รู้ ใช้ตกแต่งฉากฮีโร่ */
-export function QBlock({ className = "" }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={`hover-bump block-edge inline-flex h-12 w-12 items-center justify-center rounded-lg bg-coin font-display text-lg font-bold text-[color-mix(in_srgb,var(--coin)_40%,#000)] ring-2 ring-[color-mix(in_srgb,var(--coin)_55%,#000)] ${className}`}
-    >
-      ?
-    </span>
-  );
-}
-
-/** อิฐก้อนเดี่ยว — คู่กับ QBlock ในแถวบล็อกลอย */
-export function BrickBlock({ className = "" }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={`brick-pattern block-edge inline-block h-12 w-12 rounded-lg ring-2 ring-[color-mix(in_srgb,var(--brick)_55%,#000)] ${className}`}
-    />
-  );
-}
-
-/** ท่อเขียว — ปากท่อกว้างกว่าลำท่อ ใช้ปิดขอบล่างของฉาก */
-export function Pipe({ className = "" }: { className?: string }) {
-  return (
-    <div aria-hidden className={`flex flex-col items-center ${className}`}>
-      <span className="h-6 w-24 rounded-t-md bg-pipe ring-2 ring-[color-mix(in_srgb,var(--pipe)_55%,#000)]" />
-      <span className="h-16 w-[4.75rem] bg-[color-mix(in_srgb,var(--pipe)_92%,#000)] ring-2 ring-[color-mix(in_srgb,var(--pipe)_55%,#000)]" />
-    </div>
   );
 }

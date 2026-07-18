@@ -28,8 +28,10 @@
 
   /* เงาทึบแบบบล็อกเกม (ไม่เบลอ) */
   --edge: #16325c1f;
-  /* เส้นขอบมาสคอต — โปร่งใสในธีมสว่าง เพราะตัวมาสคอตตัดกับพื้นครีมอยู่แล้ว */
-  --mascot-edge: #ffffff00;
+  /* หญ้าสามชั้น — ไกลเข้ม ใกล้สว่าง ให้เกิดความลึก */
+  --grass-back: #2c6e3a;
+  --grass-mid: #3d8f4a;
+  --grass-front: #57ad5c;
   --radius-block: 1.25rem;
 }
 
@@ -76,8 +78,9 @@
   --brick: #a5552a;
   --sky: #274b74;
   --edge: #00000059;
-  /* ธีมมืด: ตัวมาสคอตสีน้ำเงินเข้มจะจมหายไปกับฟ้ากลางคืน ต้องตีเส้นขอบให้เห็นทรง */
-  --mascot-edge: #ffffff66;
+  --grass-back: #1c4526;
+  --grass-mid: #275c32;
+  --grass-front: #35773f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -101,8 +104,9 @@
     --brick: #a5552a;
     --sky: #274b74;
     --edge: #00000059;
-    /* ธีมมืด: ตัวมาสคอตสีน้ำเงินเข้มจะจมหายไปกับฟ้ากลางคืน ต้องตีเส้นขอบให้เห็นทรง */
-    --mascot-edge: #ffffff66;
+    --grass-back: #1c4526;
+    --grass-mid: #275c32;
+    --grass-front: #35773f;
   }
 }
 
@@ -117,175 +121,53 @@ body {
 }
 
 /* ---------- ตัวอักษรหัวข้อ ----------
-   Mitr หนากลมแบบป้ายเกม ใช้กับหัวข้อเท่านั้น เนื้อความยังเป็น Plex อ่านยาวสบายกว่า */
+   ใช้ IBM Plex Sans Thai ตัวเดียวกับเนื้อความ แต่หนักกว่าและบีบช่องไฟเล็กน้อย
+   ฟอนต์หัวข้อคนละสายพันธุ์ทำให้หน้าตาไม่นิ่ง — ต่างกันที่น้ำหนักก็พอแล้ว */
 .font-display,
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), var(--font-sans), sans-serif;
-  letter-spacing: -0.01em;
-}
-/* Mitr มี ascender สูง — ต้องดันบรรทัดให้หายใจ ไม่งั้นสระบนชนกัน */
-h1,
-h2,
-h3 {
-  line-height: 1.45;
-}
-.font-display {
+  font-family: var(--font-sans), system-ui, sans-serif;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
 }
 
-/* ---------- ปุ่ม/การ์ดทรงบล็อกเกม ----------
-   เงาทึบไม่เบลอ + กดแล้วยุบลง ให้ความรู้สึกเป็นปุ่มจริงแบบตู้เกม */
+/* ---------- ปุ่ม/การ์ด ----------
+   เงาบางและยกขึ้นนิดเดียวตอน hover — ให้รู้ว่ากดได้โดยไม่ต้องทำเป็นปุ่มตู้เกม */
 .block-edge {
-  box-shadow: 0 4px 0 0 var(--edge);
+  box-shadow:
+    0 1px 2px 0 #0000000f,
+    0 4px 12px -4px #0000001a;
 }
 .btn-block {
-  box-shadow: 0 4px 0 0 var(--edge);
+  box-shadow: 0 1px 2px 0 #0000001a;
   transition:
-    transform 120ms ease-out,
-    box-shadow 120ms ease-out,
-    background-color 150ms ease-out;
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out,
+    background-color 140ms ease-out;
 }
 .btn-block:hover {
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 0 var(--edge);
+  box-shadow: 0 3px 8px -2px #00000026;
 }
 .btn-block:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 0 var(--edge);
+  transform: translateY(0);
+  box-shadow: 0 1px 2px 0 #0000001a;
 }
 
-/* ---------- ฉากประดับ (ไม่มีตัวละคร ใช้รูปทรงล้วน) ---------- */
-/* ผนังอิฐ — ก้อนเรียงสลับแถวแบบก่ออิฐจริง (ปูนคั่นแนวนอน + รอยต่อแนวตั้งสลับ) */
-.brick-pattern {
-  background-color: var(--brick);
-  background-image:
-    /* ไฮไลต์ขอบบนของแต่ละก้อน ให้ดูนูนไม่แบน */
-    linear-gradient(180deg, #ffffff26 0 3px, transparent 3px 100%),
-    /* รอยต่อแนวตั้ง สลับครึ่งก้อนทุกแถว */
-    linear-gradient(90deg, #0000003d 0 3px, transparent 3px 100%),
-    /* ปูนแนวนอน */
-    linear-gradient(180deg, #0000003d 0 3px, transparent 3px 100%);
-  background-size:
-    56px 28px,
-    56px 28px,
-    100% 28px;
-  background-position:
-    0 3px,
-    0 0,
-    0 0;
-}
-/* พื้นหญ้า — ปลายหญ้าหยักด้านบน ทับด้วยดินเข้มด้านล่าง */
-/* ยอดหญ้าเป็นก้อนโค้งถี่ ๆ วางบนดินเข้ม — ทำด้วย background ล้วน
-   (ห้ามใช้ ::before + position ที่นี่ เพราะจะไปทับคลาส absolute ของ Tailwind) */
-.ground-strip {
-  background-color: color-mix(in srgb, var(--pipe) 66%, #000);
-  background-image: radial-gradient(
-    circle at 50% 100%,
-    var(--pipe) 62%,
-    transparent 63%
-  );
-  background-size: 13px 62%;
-  background-repeat: repeat-x;
-  background-position: 0 0;
-}
-/* ท้องฟ้าไล่เฉดของฮีโร่ */
+/* ---------- ฉากประดับ ---------- */
+/* ท้องฟ้าไล่เฉดของฮีโร่ — จางลงหาสีพื้นจนไม่มีรอยต่อ */
 .sky-gradient {
   background: linear-gradient(
     180deg,
     var(--sky) 0%,
-    color-mix(in srgb, var(--sky) 45%, var(--background)) 60%,
+    color-mix(in srgb, var(--sky) 40%, var(--background)) 62%,
     var(--background) 100%
   );
 }
-/* ก้อนเมฆ/พุ่มไม้ทรงกลมซ้อน — ใช้ ::before/::after ให้ได้ทรงสามก้อน */
-.puff {
-  position: relative;
-  border-radius: 999px;
-}
-.puff::before,
-.puff::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  border-radius: 999px;
-  background: inherit;
-  width: 62%;
-  height: 78%;
-}
-.puff::before {
-  left: -26%;
-}
-.puff::after {
-  right: -26%;
-}
-/* เมฆ — ทรงเบี้ยวไม่สมมาตรและมีเงาใต้ท้อง ดูเป็นก้อนจริงกว่าวงกลมเรียงกัน */
-.cloud-puff::before {
-  left: -30%;
-  width: 56%;
-  height: 66%;
-}
-.cloud-puff::after {
-  right: -34%;
-  width: 72%;
-  height: 88%;
-}
-.cloud-puff {
-  box-shadow: inset 0 -6px 0 -2px #16325c14;
-}
 
 /* ---------- ลูกเล่นเคลื่อนไหว ---------- */
-@keyframes float-y {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-12px);
-  }
-}
-/* เหรียญหมุน — บีบตามแนวนอนแทน rotateY เพราะ rotateY ที่ไม่มี perspective
-   จะแบนเหลือเส้นตรงจนดูเหมือนของเสีย ค้างที่ 0.2 ให้ยังเห็นเป็นเหรียญตลอด */
-@keyframes coin-spin {
-  0%,
-  100% {
-    transform: scaleX(1);
-  }
-  50% {
-    transform: scaleX(0.2);
-  }
-}
-@keyframes drift-x {
-  from {
-    transform: translateX(-8%);
-  }
-  to {
-    transform: translateX(108%);
-  }
-}
-@keyframes block-bump {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  35% {
-    transform: translateY(-10px);
-  }
-}
-.anim-float {
-  animation: float-y 4s ease-in-out infinite;
-}
-.anim-coin {
-  animation: coin-spin 2.4s ease-in-out infinite;
-}
-.anim-drift {
-  animation: drift-x linear infinite;
-}
-.hover-bump:hover {
-  animation: block-bump 420ms ease-out;
-}
-
 /* เผยตอนเลื่อนถึง — เริ่มจางแล้วเลื่อนขึ้น (ใส่ค่าเริ่มต้นให้ JS toggle) */
 .reveal {
   opacity: 0;
@@ -310,12 +192,6 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anim-float,
-  .anim-coin,
-  .anim-drift,
-  .hover-bump:hover {
-    animation: none;
-  }
   .reveal {
     opacity: 1;
     transform: none;

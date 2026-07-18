@@ -77,7 +77,7 @@ export function NewProjectForm() {
           {PROJECT_TEMPLATES.map((t) => (
             <label
               key={t.id}
-              className="group relative flex cursor-pointer flex-col gap-1 rounded-2xl border-2 border-border bg-surface p-4 transition-colors hover:border-accent has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:ring-1 has-[:checked]:ring-accent"
+              className="group relative flex cursor-pointer flex-col gap-1 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-accent has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:ring-1 has-[:checked]:ring-accent"
             >
               <input
                 type="radio"
