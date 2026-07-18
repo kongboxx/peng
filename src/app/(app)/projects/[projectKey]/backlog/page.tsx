@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requireUser } from "@/server/auth/session";
 import { getBacklogView } from "@/server/services/backlog.service";
 import { can } from "@/server/auth/rbac";
@@ -32,20 +30,6 @@ export default async function BacklogPage({ params }: Props) {
               ? "ลากจัดลำดับงาน · ลากเข้า/ออก sprint · คลิกตัวเลขเพื่อแก้ story points"
               : "คุณมีสิทธิ์ดูอย่างเดียว"}
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            href={`/projects/${view.projectKey}/board`}
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5"
-          >
-            Board
-          </Link>
-          <Link
-            href={`/projects/${view.projectKey}`}
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5"
-          >
-            ← ภาพรวม
-          </Link>
         </div>
       </div>
 

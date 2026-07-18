@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requireUser } from "@/server/auth/session";
 import {
   getProjectForUser,
@@ -61,22 +59,6 @@ export default async function BoardPage({ params }: Props) {
               ? "ลากการ์ดข้ามคอลัมน์เพื่อเปลี่ยนสถานะ"
               : "คุณมีสิทธิ์ดูอย่างเดียว (ลากไม่ได้)"}
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            href={`/projects/${project.key}`}
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5"
-          >
-            ← ภาพรวม
-          </Link>
-          {canCreateIssue && (
-            <Link
-              href={`/projects/${project.key}/issues/new`}
-              className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background"
-            >
-              + สร้าง Issue
-            </Link>
-          )}
         </div>
       </div>
 

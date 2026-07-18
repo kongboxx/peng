@@ -1,8 +1,10 @@
-import Link from "next/link";
-
 import { requireUser } from "@/server/auth/session";
-import { getProjectForUser } from "@/server/services/project.service";
+import {
+  getProjectForUser,
+  getMemberDirectory,
+} from "@/server/services/project.service";
 import { roleAtLeast } from "@/server/auth/rbac";
+import { Avatar } from "@/components/ui/Avatar";
 import { EditProjectForm } from "@/components/project/EditProjectForm";
 import {
   CustomFieldsManager,
@@ -18,6 +20,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
   const { userId } = await requireUser();
   const { project, role } = await getProjectForUser(projectKey, userId);
   const canEdit = roleAtLeast(role, "Manager");
+  const directory = await getMemberDirectory(project);
+  const memberById = new Map(directory.map((m) => [m.id, m]));
   const customFields: CustomFieldRow[] = [...(project.customFields ?? [])]
     .sort((a, b) => a.order - b.order)
     .map((f) => ({
@@ -30,15 +34,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <Link
-          href={`/projects/${project.key}`}
-          className="text-sm text-foreground/50 underline"
-        >
-          ← กลับไปโปรเจกต์
-        </Link>
-        <h1 className="text-2xl font-semibold">ตั้งค่าโปรเจกต์</h1>
-      </div>
+      <h1 className="text-2xl font-semibold">ตั้งค่าโปรเจกต์</h1>
 
       <EditProjectForm
         projectKey={project.key}
@@ -51,12 +47,26 @@ export default async function ProjectSettingsPage({ params }: Props) {
         <h2 className="text-sm font-semibold text-foreground/70">
           สมาชิก ({project.members.length})
         </h2>
-        <ul className="text-sm text-foreground/70">
-          {project.members.map((m) => (
-            <li key={m.userId.toString()}>
-              {m.userId.toString()} — {m.role}
-            </li>
-          ))}
+        <ul className="flex flex-col gap-2">
+          {project.members.map((m) => {
+            const id = m.userId.toString();
+            const info = memberById.get(id);
+            const name = info?.name ?? id;
+            return (
+              <li key={id} className="flex items-center gap-2.5">
+                <Avatar
+                  id={id}
+                  name={name}
+                  image={info?.image ?? null}
+                  size="sm"
+                />
+                <span className="text-sm font-medium">{name}</span>
+                <span className="rounded bg-foreground/10 px-2 py-0.5 text-xs text-foreground/60">
+                  {m.role}
+                </span>
+              </li>
+            );
+          })}
         </ul>
         <p className="text-xs text-foreground/40">
           การจัดการสมาชิก/คอมโพเนนต์แบบละเอียดจะเพิ่มในเฟสถัดไป
