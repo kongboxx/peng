@@ -98,8 +98,13 @@ export function MembersManager({
     setRowError(null);
     startTransition(async () => {
       const res = await changeMemberRoleAction(projectKey, targetUserId, role);
+      // <select> ผูก value={m.role} จาก props ที่มาจาก server แต่ DOM ของ
+      // <select> เองได้ commit ค่าที่ผู้ใช้เลือกไปแล้วทันทีตอน onChange (React
+      // ยังไม่ re-render ทับจนกว่า props ใหม่มาถึง) — ถ้า action ถูกปฏิเสธ (เช่น
+      // Manager เลือก Admin) ต้อง router.refresh() ด้วยเหมือนกันเพื่อดึง role
+      // จริงจาก server กลับมาแสดง ไม่งั้นแถวนี้จะค้างโชว์ค่าที่ถูกปฏิเสธไปแล้ว
+      router.refresh();
       if ("error" in res) setRowError(res.error);
-      else router.refresh();
     });
   }
 
@@ -248,12 +253,21 @@ export function MembersManager({
         </div>
       )}
 
-      <AddMemberModal
-        projectKey={projectKey}
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onDone={() => router.refresh()}
-      />
+      {/* mount เฉพาะตอนเปิด — AddMemberModal ถือ useActionState ของตัวเอง
+          (banner สำเร็จ/ลิงก์ค้าง) ถ้าคง mount ไว้ตลอดแบบ Modal อื่น ๆ ในไฟล์นี้
+          ปิดแล้วเปิดใหม่จะยังเห็นผลของคำเชิญรอบก่อนค้างอยู่ (Modal คืน null แค่
+          children แต่ state ของ useActionState ใน component แม่ไม่ได้รีเซ็ต) —
+          unmount/remount ทั้ง component ตอนปิด/เปิดใหม่ให้ state เริ่มใหม่เสมอ
+          Modal เองไม่มี exit animation อยู่แล้ว (return null ทันที) จึง unmount
+          ตรงนี้ได้โดยไม่ตัดจบ transition ใด ๆ */}
+      {addOpen && (
+        <AddMemberModal
+          projectKey={projectKey}
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          onDone={() => router.refresh()}
+        />
+      )}
 
       <Modal
         open={removeTarget !== null}
