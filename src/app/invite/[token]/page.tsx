@@ -9,6 +9,24 @@ interface Props {
   params: Promise<{ token: string }>;
 }
 
+export const metadata = { title: "คำเชิญเข้าร่วมโปรเจกต์ · แพลนเอง" };
+
+/**
+ * ปิดบังอีเมลบางส่วนสำหรับผู้เยี่ยมชมที่ยังไม่ล็อกอิน — token เป็นด่านเดียว
+ * ของหน้านี้และถูกออกแบบให้คัดลอก/ส่งต่อกันได้ ผู้ถือลิงก์จึงไม่จำเป็นต้อง
+ * เป็นผู้ถูกเชิญเสมอไป เก็บแค่ตัวอักษรแรกของ local part ไว้ให้เจ้าของอีเมล
+ * ตัวจริงจำได้ ส่วนโดเมนคงไว้เต็ม ๆ เพื่อให้พอบอกบริบทได้
+ */
+function maskEmail(email: string): string {
+  if (!email) return "";
+  const at = email.indexOf("@");
+  if (at === -1) return "***";
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (local.length === 0) return `***@${domain}`;
+  return `${local[0]}***@${domain}`;
+}
+
 function Card({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
@@ -93,8 +111,9 @@ export default async function InvitePage({ params }: Props) {
       <Card>
         {header}
         <p className="text-sm text-muted">
-          เข้าสู่ระบบหรือสมัครด้วยอีเมล <strong>{invite.email}</strong>{" "}
-          เพื่อเข้าร่วม แล้วระบบจะเพิ่มคุณเข้าโปรเจกต์ให้อัตโนมัติ
+          เข้าสู่ระบบหรือสมัครด้วยอีเมล{" "}
+          <strong>{maskEmail(invite.email)}</strong> เพื่อเข้าร่วม
+          แล้วระบบจะเพิ่มคุณเข้าโปรเจกต์ให้อัตโนมัติ
         </p>
         <div className="flex gap-2">
           <Link
