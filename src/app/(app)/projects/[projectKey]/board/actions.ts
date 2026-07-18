@@ -8,6 +8,7 @@ import {
   renameBoardColumn,
   deleteBoardColumn,
   moveBoardColumn,
+  setBoardColumnWipLimit,
 } from "@/server/services/board.service";
 import { isAppError } from "@/server/errors/AppError";
 
@@ -80,5 +81,20 @@ export async function moveColumnAction(
     return { ok: true };
   } catch (err) {
     return toResult(err, "moveColumnAction");
+  }
+}
+
+export async function setColumnWipLimitAction(
+  projectKey: string,
+  columnId: string,
+  limit: number | null,
+): Promise<Result> {
+  const { userId } = await requireUser();
+  try {
+    await setBoardColumnWipLimit(projectKey, columnId, limit, userId);
+    revalidateBoard(projectKey);
+    return { ok: true };
+  } catch (err) {
+    return toResult(err, "setColumnWipLimitAction");
   }
 }

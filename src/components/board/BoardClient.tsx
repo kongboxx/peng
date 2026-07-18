@@ -24,6 +24,7 @@ import {
   renameColumnAction,
   deleteColumnAction,
   moveColumnAction,
+  setColumnWipLimitAction,
 } from "@/app/(app)/projects/[projectKey]/board/actions";
 import type {
   BoardFilterCriteria,
@@ -50,6 +51,7 @@ export interface BoardColumn {
   name: string;
   statusIds: string[];
   order: number;
+  wipLimit: number | null;
   cards: BoardCard[];
 }
 
@@ -89,7 +91,7 @@ const PRIORITY_ORDER = ["Highest", "High", "Medium", "Low", "Lowest"];
 
 const UNASSIGNED = "__unassigned__";
 
-// ── swimlane (แบ่งแถวสไตล์ Jira) + WIP limit ── เก็บใน localStorage ต่อโปรเจกต์
+// ── swimlane (แบ่งแถวสไตล์ Jira) ── เก็บใน localStorage ต่อโปรเจกต์ (WIP limit อยู่ฝั่ง server)
 type SwimlaneKey = "none" | "assignee" | "priority" | "type";
 
 interface Lane {
@@ -102,28 +104,11 @@ interface Lane {
 
 const swimlaneStoreKey = (projectKey: string) =>
   `peng:board:${projectKey}:swimlane`;
-const wipStoreKey = (projectKey: string) => `peng:board:${projectKey}:wip`;
 
 function loadSwimlane(projectKey: string): SwimlaneKey {
   if (typeof window === "undefined") return "none";
   const v = window.localStorage.getItem(swimlaneStoreKey(projectKey));
   return v === "assignee" || v === "priority" || v === "type" ? v : "none";
-}
-
-function loadWip(projectKey: string): Record<string, number> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(wipStoreKey(projectKey));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
-    }
-    return out;
-  } catch {
-    return {};
-  }
 }
 
 interface FilterOption {
@@ -439,15 +424,18 @@ function QuickAdd({
   );
 }
 
-/** badge นับการ์ด + ตั้งค่า WIP limit (คลิกเพื่อกำหนด/ล้าง) สไตล์ Jira */
+/** badge นับการ์ด + ตั้งค่า WIP limit (คลิกเพื่อกำหนด/ล้าง) สไตล์ Jira.
+ *  canEdit=false → แสดงอย่างเดียว (คงสีแดงเตือน แต่กดตั้งค่าไม่ได้) */
 function WipBadge({
   count,
   limit,
   onSet,
+  canEdit,
 }: {
   count: number;
   limit?: number;
   onSet: (limit: number | null) => void;
+  canEdit: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -461,12 +449,28 @@ function WipBadge({
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
+  const over = limit != null && count > limit;
+  const label = limit != null ? `${count}/${limit}` : count;
+  const ariaLabel = `จำนวนการ์ด ${count}${limit != null ? ` จากลิมิต ${limit}` : ""}`;
+
+  // อ่านอย่างเดียว (ไม่ใช่ Manager) — คงสีแดงเตือน แต่ไม่มี popover ตั้งค่า
+  if (!canEdit) {
+    return (
+      <span
+        aria-label={ariaLabel}
+        className={`rounded-full px-2 text-xs font-medium ${
+          over ? "bg-red-500 text-white" : "bg-surface-hover text-muted"
+        }`}
+      >
+        {label}
+      </span>
+    );
+  }
+
   function openEditor() {
     setDraft(limit ? String(limit) : ""); // เริ่มค่าจากลิมิตปัจจุบันทุกครั้งที่เปิด
     setOpen((o) => !o);
   }
-
-  const over = limit != null && count > limit;
 
   function save() {
     const n = Number.parseInt(draft, 10);
@@ -480,14 +484,14 @@ function WipBadge({
         type="button"
         onClick={openEditor}
         title="ตั้งค่าลิมิต WIP"
-        aria-label={`จำนวนการ์ด ${count}${limit != null ? ` จากลิมิต ${limit}` : ""}`}
+        aria-label={ariaLabel}
         className={`rounded-full px-2 text-xs font-medium transition-colors ${
           over
             ? "bg-red-500 text-white"
             : "bg-surface-hover text-muted hover:text-foreground"
         }`}
       >
-        {limit != null ? `${count}/${limit}` : count}
+        {label}
       </button>
       {open && (
         <div className="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-border bg-background p-2 shadow-lg">
@@ -680,7 +684,12 @@ function ColumnHeader({
         </h3>
       )}
       <div className="flex shrink-0 items-center gap-1">
-        <WipBadge count={count} limit={limit} onSet={onSetLimit} />
+        <WipBadge
+          count={count}
+          limit={limit}
+          onSet={onSetLimit}
+          canEdit={!!manage}
+        />
         {manage && !editing && (
           <ColumnManageMenu
             isFirst={manage.isFirst}
@@ -1075,16 +1084,14 @@ export default function BoardClient({
   const searchRef = useRef<HTMLInputElement>(null);
   const [showHelp, setShowHelp] = useState(false);
 
-  // ── swimlane + WIP limit (เก็บใน localStorage) ──
+  // ── swimlane (เก็บใน localStorage) ── WIP limit ย้ายไปเก็บฝั่ง server แล้ว
   const [swimlane, setSwimlane] = useState<SwimlaneKey>("none");
-  const [wip, setWip] = useState<Record<string, number>>({});
   const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
 
   // โหลดค่าที่บันทึกไว้หลัง mount (กัน hydration mismatch — server ไม่รู้จัก localStorage)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSwimlane(loadSwimlane(projectKey));
-    setWip(loadWip(projectKey));
   }, [projectKey]);
 
   function changeSwimlane(v: SwimlaneKey) {
@@ -1096,16 +1103,9 @@ export default function BoardClient({
   }
 
   function setWipLimit(colId: string, limit: number | null) {
-    const next = { ...wip };
-    if (limit != null && limit > 0) next[colId] = limit;
-    else delete next[colId];
-    setWip(next);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(
-        wipStoreKey(projectKey),
-        JSON.stringify(next),
-      );
-    }
+    void runColumnAction(() =>
+      setColumnWipLimitAction(projectKey, colId, limit),
+    );
   }
 
   function toggleLane(key: string) {
@@ -1766,7 +1766,7 @@ export default function BoardClient({
               <Column
                 key={col._id}
                 column={col}
-                wipLimit={wip[col._id]}
+                wipLimit={col.wipLimit ?? undefined}
                 onSetLimit={(l) => setWipLimit(col._id, l)}
                 typeIcons={typeIcons}
                 memberNames={memberNames}
@@ -1792,7 +1792,7 @@ export default function BoardClient({
                   <ColumnHeader
                     name={col.name}
                     count={col.cards.length}
-                    limit={wip[col._id]}
+                    limit={col.wipLimit ?? undefined}
                     onSetLimit={(l) => setWipLimit(col._id, l)}
                     manage={columnManage(col._id, i)}
                   />
@@ -1827,7 +1827,7 @@ export default function BoardClient({
                           const laneCards = col.cards.filter(
                             (c) => laneKeyOf(c) === lane.key,
                           );
-                          const limit = wip[col._id];
+                          const limit = col.wipLimit ?? undefined;
                           const overLimit =
                             limit != null && col.cards.length > limit;
                           return (
