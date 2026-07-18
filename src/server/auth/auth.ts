@@ -8,6 +8,8 @@ import clientPromise from "@/server/db/mongoClient";
 import { connectDB } from "@/server/db/connect";
 import { User } from "@/server/models";
 import { loginSchema } from "@/server/validation/auth.schema";
+import { ensureUserOrg } from "@/server/services/auth.service";
+import { claimPendingInvitations } from "@/server/services/invitation.service";
 
 /**
  * NextAuth instance หลัก — ประกอบ adapter (สำหรับ OAuth account linking)
@@ -48,4 +50,27 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       },
     }),
   ],
+  events: {
+    // OAuth: adapter สร้าง user ใหม่ → ผูกองค์กร default (ensureUserOrg throw
+    // ถ้าไม่พบ user แต่ต้อง catch ไว้เสมอ ห้ามให้หลุดออกไปบล็อกการล็อกอินจริง)
+    async createUser({ user }) {
+      if (!user.id) return;
+      try {
+        await ensureUserOrg(user.id);
+      } catch (err) {
+        console.error("[events.createUser] ensureUserOrg failed", err);
+      }
+    },
+    // ทุกครั้งที่ล็อกอินสำเร็จ → claim คำเชิญที่อีเมลตรง
+    // claimPendingInvitations ไม่ throw อยู่แล้ว (คืน 0 เมื่อพลาด) แต่ยัง catch
+    // ซ้ำไว้กันเหตุการณ์ที่ไม่คาดคิด เพื่อรักษาข้อกำหนดห้ามบล็อกการล็อกอิน
+    async signIn({ user }) {
+      if (!user.id || !user.email) return;
+      try {
+        await claimPendingInvitations(user.id, user.email);
+      } catch (err) {
+        console.error("[events.signIn] claimPendingInvitations failed", err);
+      }
+    },
+  },
 });
