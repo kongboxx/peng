@@ -31,14 +31,20 @@ const CARDS: { key: string; icon: string; lines: [number, number] }[] = [
 
 /** ตำแหน่งการ์ดในฉาก — กระจายไม่ให้ทับกัน (การ์ดกว้างกว่าลูกบาศก์เดิม) */
 const LAYOUT: [number, number, number][] = [
-  [-2.4, 1.25, 0],
-  [-0.1, 1.55, -0.7],
-  [2.2, 1.05, 0.3],
-  [-2.7, -0.55, 0.5],
-  [-0.5, -0.3, 0.2],
-  [1.8, -0.7, -0.4],
-  [0.4, -1.7, 0.6],
+  [-2.0, 1.05, 0],
+  [-0.1, 1.35, -0.7],
+  [1.85, 0.9, 0.3],
+  [-2.25, -0.5, 0.5],
+  [-0.4, -0.25, 0.2],
+  [1.5, -0.6, -0.4],
+  [0.35, -1.45, 0.6],
 ];
+
+/** ครึ่งขนาดที่การ์ดใบใหญ่สุดกินได้ตอนส่ายสุดมุม — เผื่อไว้กันโดนกรอบตัด */
+const CARD_REACH = 1.15;
+/** ขอบเขตที่ฉากต้องการ คำนวณจาก LAYOUT ตรง ๆ จะได้ไม่หลุดเวลาแก้ตำแหน่ง */
+const NEED_X = Math.max(...LAYOUT.map(([x]) => Math.abs(x))) + CARD_REACH;
+const NEED_Y = Math.max(...LAYOUT.map(([, y]) => Math.abs(y))) + CARD_REACH;
 
 const FACE_W = 256;
 const FACE_H = 160;
@@ -201,9 +207,10 @@ export function PixelScene({ className }: { className?: string }) {
         const h = host!.clientHeight;
         if (!w || !h) return;
         renderer.setSize(w, h, false);
-        // คงสัดส่วนไม่ให้การ์ดยืด เมื่อกล่องเปลี่ยนอัตราส่วน
+        // กรอบกล้องคำนวณจากขอบเขตจริงของฉาก ไม่ใช่ค่าคงที่ — ค่าคงที่ทำให้
+        // การ์ดริมโดนตัดเมื่อกล่องเตี้ยหรือแคบกว่าที่เผื่อไว้
         const aspect = w / h;
-        const halfH = 2.5;
+        const halfH = Math.max(NEED_Y, NEED_X / aspect);
         camera.left = -halfH * aspect;
         camera.right = halfH * aspect;
         camera.top = halfH;

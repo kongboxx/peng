@@ -34,6 +34,8 @@
   --fire-soft: #f9d5d3;
   --brick: #8a5cd8; /* ม่วง */
   --sky: #8fc4ef;
+  /* ปลายล่างของท้องฟ้าฉากฮีโร่ — โหมดสว่างจางลงหาพื้นหน้าตามเดิม */
+  --sky-deep: var(--background);
 
   /* เงาทึบ — ไม่มี blur radius เด็ดขาด นั่นคือหัวใจของยุค 8-bit */
   --edge: #21181b;
@@ -115,8 +117,11 @@
   --fire-soft: #42201e;
   --brick: #a179e0;
   --sky: #2a4f7c;
+  /* โหมดมืดไม่จางลงหาดำ ไม่งั้นครึ่งล่างของฉากกลายเป็นรูดำแบน ๆ */
+  --sky-deep: #142840;
   --edge: #000000;
-  --edge-soft: #00000073;
+  /* ลายพื้นผิวในโหมดมืดต้องเป็นแสง ไม่ใช่เงา — ดำบนดำมองไม่เห็นเลย */
+  --edge-soft: #ffffff14;
   --grass-back: #1c4526;
   --grass-mid: #275c32;
   --grass-front: #35773f;
@@ -144,8 +149,9 @@
     --fire-soft: #42201e;
     --brick: #a179e0;
     --sky: #2a4f7c;
+    --sky-deep: #142840;
     --edge: #000000;
-    --edge-soft: #00000073;
+    --edge-soft: #ffffff14;
     --grass-back: #1c4526;
     --grass-mid: #275c32;
     --grass-front: #35773f;
@@ -264,7 +270,7 @@ h3 {
       180deg,
       color-mix(in srgb, var(--sky) 92%, white) 0%,
       var(--sky) 45%,
-      var(--background) 100%
+      var(--sky-deep) 100%
     ),
     repeating-linear-gradient(90deg, #21181b0a 0 1px, transparent 1px 32px),
     repeating-linear-gradient(0deg, #21181b0a 0 1px, transparent 1px 32px);
