@@ -378,7 +378,7 @@ function CardBody({
         <span title="ประเภทงาน">{icon}</span>
         <Link
           href={`/projects/${projectKey}/issues/${card.key}`}
-          className="font-mono hover:text-accent hover:underline"
+          className="font-pixel hover:text-accent hover:underline"
           onPointerDown={(e) => e.stopPropagation()}
         >
           {card.key}
@@ -894,7 +894,7 @@ function ColumnHeader({
           className="w-full rounded border border-accent bg-background px-1 py-0.5 text-xs font-semibold uppercase tracking-wide outline-none"
         />
       ) : (
-        <h3 className="truncate rounded-full bg-surface-hover px-2.5 py-1 font-display text-[11px] font-semibold tracking-wide text-muted uppercase">
+        <h3 className="pixel-label truncate border border-border bg-surface-hover px-2.5 py-1.5 text-muted">
           {name}
         </h3>
       )}
@@ -1273,7 +1273,7 @@ function KeyboardHelp({ onClose }: { onClose: () => void }) {
                 {r.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="min-w-6 rounded-md border border-border bg-surface px-1.5 py-0.5 text-center font-mono text-xs text-foreground shadow-sm"
+                    className="min-w-6 rounded-md border border-border bg-surface px-1.5 py-0.5 text-center font-pixel text-xs text-foreground shadow-sm"
                   >
                     {k}
                   </kbd>

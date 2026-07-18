@@ -16,7 +16,7 @@ export function PageHeader({
   breadcrumb?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-border pb-4">
+    <div className="flex flex-col gap-2 border-b-2 border-border-strong pb-4">
       {breadcrumb && (
         <div className="flex items-center gap-2 text-sm text-muted">
           {breadcrumb}
@@ -24,7 +24,11 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="font-display text-2xl font-bold">{title}</h1>
+          {/* แถบสีทึบหน้าหัวข้อ — ตัวคั่นแบบเดียวกับป้ายด่านในเกมยุคนั้น ไม่ใช้เส้นไล่เฉด */}
+          <h1 className="flex items-center gap-2.5 text-2xl font-bold">
+            <span aria-hidden className="h-6 w-1.5 shrink-0 bg-accent" />
+            {title}
+          </h1>
           {description && (
             <p className="max-w-2xl text-sm text-muted">{description}</p>
           )}
@@ -46,9 +50,9 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-6">
+    <section className="block-edge flex flex-col gap-4 border-2 border-border-strong bg-surface p-6">
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-lg font-bold">{title}</h2>
+        <h2 className="text-lg font-bold">{title}</h2>
         {description && <p className="text-sm text-muted">{description}</p>}
       </div>
       {children}
@@ -72,9 +76,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-surface px-6 py-14 text-center">
+    <div className="flex flex-col items-center gap-3 border-2 border-dashed border-border bg-surface px-6 py-14 text-center">
       {icon && (
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+        <span className="flex h-11 w-11 items-center justify-center border-2 border-accent bg-accent-soft text-accent">
           {icon}
         </span>
       )}

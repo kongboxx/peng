@@ -91,7 +91,7 @@ export async function IssueDetail({
           {project.key}
         </Link>
         <span className="text-muted">/</span>
-        <span className="font-mono text-xs text-muted">{issue.key}</span>
+        <span className="font-pixel text-xs text-muted">{issue.key}</span>
         <span className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-xs">
           {type?.icon} {type?.name}
         </span>

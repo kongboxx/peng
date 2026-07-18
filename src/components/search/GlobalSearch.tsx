@@ -185,7 +185,7 @@ export function GlobalSearch({ dict }: { dict: SearchDict }) {
                       }`}
                     />
                     <span className="min-w-0 flex-1 truncate">{r.summary}</span>
-                    <span className="shrink-0 font-mono text-xs text-muted">
+                    <span className="shrink-0 font-pixel text-xs text-muted">
                       {r.key}
                     </span>
                   </button>

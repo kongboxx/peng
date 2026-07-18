@@ -7,18 +7,20 @@ const base = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
+  // ปลายเส้นตัดตรงและมุมแหลม — เส้นมนทำให้ไอคอนดูไม่เข้ากับมุมฉากของทั้งแอป
+  strokeWidth: 2,
+  strokeLinecap: "square" as const,
+  strokeLinejoin: "miter" as const,
+  shapeRendering: "crispEdges" as const,
 };
 
 export function DashboardIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>
-      <rect x="3" y="3" width="7" height="9" rx="1" />
-      <rect x="14" y="3" width="7" height="5" rx="1" />
-      <rect x="14" y="12" width="7" height="9" rx="1" />
-      <rect x="3" y="16" width="7" height="5" rx="1" />
+      <rect x="3" y="3" width="7" height="9" />
+      <rect x="14" y="3" width="7" height="5" />
+      <rect x="14" y="12" width="7" height="9" />
+      <rect x="3" y="16" width="7" height="5" />
     </svg>
   );
 }
@@ -43,9 +45,9 @@ export function SearchIcon({ className }: IconProps) {
 export function BoardIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>
-      <rect x="3" y="4" width="5" height="16" rx="1" />
-      <rect x="10" y="4" width="5" height="11" rx="1" />
-      <rect x="17" y="4" width="4" height="14" rx="1" />
+      <rect x="3" y="4" width="5" height="16" />
+      <rect x="10" y="4" width="5" height="11" />
+      <rect x="17" y="4" width="4" height="14" />
     </svg>
   );
 }
@@ -54,9 +56,9 @@ export function BacklogIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>
       <path d="M8 6h13M8 12h13M8 18h13" />
-      <circle cx="3.5" cy="6" r="1.2" />
-      <circle cx="3.5" cy="12" r="1.2" />
-      <circle cx="3.5" cy="18" r="1.2" />
+      <rect x="2.5" y="5" width="2" height="2" fill="currentColor" />
+      <rect x="2.5" y="11" width="2" height="2" fill="currentColor" />
+      <rect x="2.5" y="17" width="2" height="2" fill="currentColor" />
     </svg>
   );
 }
@@ -74,9 +76,9 @@ export function ReportIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>
       <path d="M3 3v18h18" />
-      <rect x="7" y="12" width="3" height="5" rx="0.5" />
-      <rect x="12" y="8" width="3" height="9" rx="0.5" />
-      <rect x="17" y="5" width="3" height="12" rx="0.5" />
+      <rect x="7" y="12" width="3" height="5" />
+      <rect x="12" y="8" width="3" height="9" />
+      <rect x="17" y="5" width="3" height="12" />
     </svg>
   );
 }
@@ -84,8 +86,8 @@ export function ReportIcon({ className }: IconProps) {
 export function RoadmapIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden>
-      <rect x="3" y="5" width="11" height="4" rx="1" />
-      <rect x="7" y="14" width="14" height="4" rx="1" />
+      <rect x="3" y="5" width="11" height="4" />
+      <rect x="7" y="14" width="14" height="4" />
       <path d="M5 9v3a2 2 0 0 0 2 2" />
     </svg>
   );

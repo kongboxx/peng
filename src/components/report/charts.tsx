@@ -4,7 +4,7 @@ import type {
   VelocitySprint,
 } from "@/server/services/report.service";
 
-/** การ์ดตัวเลขสรุป (stat) แบบ Jira dashboard gadget */
+/** การ์ดตัวเลขสรุป — ตัวเลขเป็นฟอนต์พิกเซล ป้ายกำกับเป็นข้อความปกติ */
 export function StatCard({
   label,
   value,
@@ -17,12 +17,10 @@ export function StatCard({
   accent?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border border-border bg-surface px-4 py-3">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted">
-        {label}
-      </span>
+    <div className="block-edge flex flex-col gap-1 border-2 border-border-strong bg-surface px-4 py-3">
+      <span className="text-xs font-medium text-muted">{label}</span>
       <span
-        className={`text-2xl font-semibold ${accent ? "text-accent" : "text-foreground"}`}
+        className={`font-pixel text-2xl leading-tight ${accent ? "text-accent" : "text-foreground"}`}
       >
         {value}
       </span>

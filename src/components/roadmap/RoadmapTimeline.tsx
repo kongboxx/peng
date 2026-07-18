@@ -109,14 +109,14 @@ export function RoadmapTimeline({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+      <div className="block-edge overflow-x-auto border-2 border-border-strong bg-surface">
         <div style={{ minWidth: `calc(${LABEL_W} + ${trackMinWidth})` }}>
           {/* ---------- header: แกนเวลา ---------- */}
           <div
             className="sticky top-0 z-20 grid border-b border-border bg-surface"
             style={{ gridTemplateColumns: gridCols }}
           >
-            <div className="flex items-center border-r border-border px-4 py-2.5 text-xs font-semibold tracking-wide text-muted uppercase">
+            <div className="pixel-label flex items-center border-r border-border px-4 py-2.5 text-muted">
               Epic ({epics.length})
             </div>
             <div className="relative h-11">
@@ -174,7 +174,7 @@ export function RoadmapTimeline({
                     </Link>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted">
-                    <span className="font-mono">{e.key}</span>
+                    <span className="font-pixel">{e.key}</span>
                     <span>·</span>
                     <span className={estimated ? "italic" : ""}>
                       {fmtRange(e.start, e.end, locale)} ({days} วัน)
@@ -192,7 +192,7 @@ export function RoadmapTimeline({
                           }}
                         />
                       </div>
-                      <span className="shrink-0 font-mono text-xs text-muted">
+                      <span className="shrink-0 font-pixel text-xs text-muted">
                         {e.childrenDone}/{e.childrenTotal}
                       </span>
                     </div>

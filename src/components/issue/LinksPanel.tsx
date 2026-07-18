@@ -179,7 +179,7 @@ export function LinksPanel({
                         className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-hover disabled:opacity-60"
                       >
                         <span>{r.typeIcon}</span>
-                        <span className="font-mono text-xs text-muted">
+                        <span className="font-pixel text-xs text-muted">
                           {r.key}
                         </span>
                         <span className="truncate">{r.summary}</span>
@@ -214,7 +214,7 @@ export function LinksPanel({
                 <span className="shrink-0">{l.typeIcon}</span>
                 <Link
                   href={`/projects/${projectKey}/issues/${l.key}`}
-                  className="shrink-0 font-mono text-xs text-accent hover:underline"
+                  className="shrink-0 font-pixel text-xs text-accent hover:underline"
                 >
                   {l.key}
                 </Link>

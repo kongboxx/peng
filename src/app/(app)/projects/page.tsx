@@ -33,7 +33,7 @@ export default async function ProjectsPage() {
                 href={`/projects/${p.key}`}
                 className="flex items-center gap-3 rounded-lg border border-foreground/10 px-4 py-3 hover:bg-foreground/5"
               >
-                <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-mono">
+                <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-pixel">
                   {p.key}
                 </span>
                 <span className="font-medium">{p.name}</span>

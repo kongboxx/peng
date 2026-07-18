@@ -490,7 +490,7 @@ export function SearchClient({
                       <span className="min-w-0 truncate hover:text-accent hover:underline">
                         {r.summary}
                       </span>
-                      <span className="shrink-0 font-mono text-xs text-muted">
+                      <span className="shrink-0 font-pixel text-xs text-muted">
                         {r.key}
                       </span>
                     </Link>

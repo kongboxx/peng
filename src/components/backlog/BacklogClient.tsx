@@ -355,7 +355,7 @@ function Row({
       </span>
       <Link
         href={`/projects/${projectKey}/issues/${card.key}`}
-        className="shrink-0 font-mono text-xs text-muted hover:text-accent hover:underline"
+        className="shrink-0 font-pixel text-xs text-muted hover:text-accent hover:underline"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >

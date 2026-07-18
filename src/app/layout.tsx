@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, IBM_Plex_Mono } from "next/font/google";
+import {
+  IBM_Plex_Sans_Thai,
+  IBM_Plex_Mono,
+  Silkscreen,
+} from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 
@@ -14,6 +18,14 @@ const mono = IBM_Plex_Mono({
   variable: "--font-app-mono",
   subsets: ["latin"],
   weight: ["400", "500"],
+});
+
+// ฟอนต์พิกเซล — มีเฉพาะอักขระละติน ใช้กับชื่อแอป/รหัสงาน/ป้าย/ตัวเลขเท่านั้น
+// ห้ามใช้กับข้อความไทย จะกลายเป็นกล่องสี่เหลี่ยมทั้งบรรทัด
+const pixel = Silkscreen({
+  variable: "--font-app-pixel",
+  subsets: ["latin"],
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
@@ -36,7 +48,7 @@ export default async function RootLayout({
     <html
       lang="th"
       data-theme={dataTheme}
-      className={`${sans.variable} ${mono.variable} h-full antialiased`}
+      className={`${sans.variable} ${mono.variable} ${pixel.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

@@ -135,7 +135,7 @@ export function SubtaskChecklist({
             <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] text-muted">
               {s.statusName}
             </span>
-            <span className="shrink-0 font-mono text-xs text-muted">
+            <span className="shrink-0 font-pixel text-xs text-muted">
               {s.key}
             </span>
           </li>

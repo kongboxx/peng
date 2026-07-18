@@ -50,7 +50,7 @@ export default async function BoardPage({ params }: Props) {
       <div className="flex items-start justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-mono">
+            <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-pixel">
               {project.key}
             </span>
             <h1 className="text-2xl font-semibold">Board</h1>

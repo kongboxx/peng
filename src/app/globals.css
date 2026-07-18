@@ -1,38 +1,43 @@
 @import "tailwindcss";
 
 /* ============================================================
-   ธีม "แพลนเอง" — คอนเซปต์เกมแพลตฟอร์มยุค 8-bit
-   พื้นครีม หมึกน้ำเงินเข้ม สีเน้นสดใส มุมโค้งใหญ่ เงาทึบแบบบล็อกเกม
-   ไม่มีตัวละคร — ใช้แค่ภาษาการออกแบบ (สี/รูปทรง/จังหวะ)
+   ธีม "แพลนเอง" — ภาษาการออกแบบเกมคอนโซล 8-bit ยุค 90s
+   หลักคิด: เอา "ไวยากรณ์" ของยุคนั้นมา ไม่ใช่เอาตัวละครมาแปะ
+     • มุมฉากทุกจุด (radius = 0)
+     • ขอบหนาเป็นเส้นเดียว ไม่ไล่เฉด
+     • เงาทึบเยื้องมุม ไม่เบลอ (แบบ sprite ซ้อนกัน)
+     • ปุ่มกดแล้วยุบลงไปตามเงา
+     • พาเลตต์จำกัดจำนวนสี ทุกสีมีหน้าที่
+   ยังเป็นเครื่องมือทำงาน — ความหนาแน่นและความอ่านง่ายมาก่อนลูกเล่นเสมอ
    ============================================================ */
 :root {
-  --background: #fff8ea; /* ครีม — พื้นหลังหลัก */
-  --foreground: #16325c; /* หมึกน้ำเงินเข้ม */
-  --surface: #fffdf7; /* การ์ด/พาเนล (สว่างกว่าพื้น) */
-  --surface-hover: #fdefd2;
-  --border: #e7d5ae;
-  --muted: #6d7f9e;
-  --accent: #0b7cc4; /* ฟ้าท้องฟ้า — สีหลักของปุ่ม/ลิงก์ */
-  --accent-hover: #08669f;
-  --accent-soft: #ddf1fd;
+  --background: #e9edf6; /* เทาอมฟ้า — เหมือนจอ CRT ยุคนั้น */
+  --foreground: #171b2e;
+  --surface: #ffffff;
+  --surface-hover: #dbe2f0;
+  --border: #aab6d0; /* เส้นแบ่งทั่วไป 1px */
+  --border-strong: #171b2e; /* ขอบของสิ่งที่กดได้/ยกขึ้น 2px */
+  --muted: #58628a;
+  --accent: #2f5fe0;
+  --accent-hover: #1f45b5;
+  --accent-soft: #d8e2ff;
 
-  /* สีประกอบตามคอนเซปต์ — ใช้เป็นสีสื่อความหมาย ไม่ใช่สีเน้นหลัก */
-  --coin: #f5bd1f; /* เหลืองเหรียญ — เตือน/ไฮไลต์ */
-  --coin-soft: #fdf0c8;
-  --pipe: #3fa34d; /* เขียวท่อ — สำเร็จ */
-  --pipe-soft: #dcf3de;
-  --fire: #e0392c; /* แดง — อันตราย/ลบ */
-  --fire-soft: #fde0dd;
-  --brick: #c0642b; /* น้ำตาลอิฐ — พื้นผิวประดับ */
-  --sky: #7fd1f5; /* ฟ้าอ่อน — ฉากหลังฮีโร่ */
+  /* สีสื่อความหมาย — จำกัดไว้แค่นี้ ห้ามเพิ่ม */
+  --coin: #e8a80b; /* เตือน */
+  --coin-soft: #fbecc4;
+  --pipe: #1f9d57; /* สำเร็จ */
+  --pipe-soft: #ccf0dc;
+  --fire: #d32f2f; /* อันตราย/ลบ */
+  --fire-soft: #fbdcdc;
+  --brick: #b0561f;
+  --sky: #8fc4ef;
 
-  /* เงาทึบแบบบล็อกเกม (ไม่เบลอ) */
-  --edge: #16325c1f;
-  /* หญ้าสามชั้น — ไกลเข้ม ใกล้สว่าง ให้เกิดความลึก */
+  /* เงาทึบ — ไม่มี blur radius เด็ดขาด นั่นคือหัวใจของยุค 8-bit */
+  --edge: #171b2e;
+  --edge-soft: #171b2e33;
   --grass-back: #2c6e3a;
   --grass-mid: #3d8f4a;
   --grass-front: #57ad5c;
-  --radius-block: 1.25rem;
 }
 
 @theme inline {
@@ -41,6 +46,7 @@
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
@@ -55,29 +61,51 @@
   --color-sky: var(--sky);
   --font-sans: var(--font-app-sans);
   --font-mono: var(--font-app-mono);
-  --font-display: var(--font-app-display);
+  /* ไม่ลงทะเบียน --font-pixel ที่นี่ เพราะจะได้ utility .font-pixel ที่ตั้งแค่ font-family
+     แล้วไปซ้อนกับคลาส .font-pixel ที่เขียนเองด้านล่าง (ซึ่งคุมขนาดกับช่องไฟด้วย) */
+  /* คลาส font-display เดิมกระจายอยู่หลายไฟล์ — ชี้กลับมาที่ Plex ไว้ ไม่ต้องไล่ลบ */
+  --font-display: var(--font-app-sans);
+
+  /* มุมฉากทั้งแอป — ทับค่า default ของ Tailwind ที่จุดเดียว
+     แทนที่จะไล่แก้ rounded-* 249 จุดในโค้ด */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
 }
 
-/* ธีมมืด "ปราสาทกลางคืน" — ชุด token เดียว reuse ทั้ง auto และ force */
+/* rounded-full ไม่ได้อ่านค่าจาก theme (Tailwind ฝัง calc(infinity*1px) ไว้ตรง ๆ)
+   จึงต้องทับด้วยคลาสตรง ๆ — กฎนี้อยู่นอก @layer เลยชนะ utility ได้โดยไม่ต้อง !important */
+.rounded-full {
+  border-radius: 0;
+}
+
+/* ธีมมืด "โหมดกลางคืน" — ชุด token เดียว reuse ทั้ง auto และ force */
 :root[data-theme="dark"] {
-  --background: #131a2b;
-  --foreground: #e6eefb;
-  --surface: #1b2438;
-  --surface-hover: #27324c;
-  --border: #31405f;
-  --muted: #97a8c7;
-  --accent: #4fb3f0;
-  --accent-hover: #7cc8f6;
-  --accent-soft: #16304a;
-  --coin: #ffd447;
-  --coin-soft: #3a3117;
-  --pipe: #5cc76b;
-  --pipe-soft: #17331d;
+  --background: #0f1220;
+  --foreground: #e7ecfa;
+  --surface: #191e30;
+  --surface-hover: #252c45;
+  --border: #39425f;
+  --border-strong: #7a86ad;
+  --muted: #98a3c5;
+  --accent: #5f92ff;
+  --accent-hover: #8db0ff;
+  --accent-soft: #1b2749;
+  --coin: #ffc93c;
+  --coin-soft: #3d3115;
+  --pipe: #3fd07f;
+  --pipe-soft: #10331f;
   --fire: #ff6b5e;
-  --fire-soft: #3a1d1b;
-  --brick: #a5552a;
-  --sky: #274b74;
-  --edge: #00000059;
+  --fire-soft: #3d1c19;
+  --brick: #d0743a;
+  --sky: #2a4f7c;
+  --edge: #000000;
+  --edge-soft: #00000066;
   --grass-back: #1c4526;
   --grass-mid: #275c32;
   --grass-front: #35773f;
@@ -86,24 +114,26 @@
 @media (prefers-color-scheme: dark) {
   /* ตามระบบ = มืด ยกเว้นผู้ใช้ force สว่างไว้ */
   :root:not([data-theme="light"]) {
-    --background: #131a2b;
-    --foreground: #e6eefb;
-    --surface: #1b2438;
-    --surface-hover: #27324c;
-    --border: #31405f;
-    --muted: #97a8c7;
-    --accent: #4fb3f0;
-    --accent-hover: #7cc8f6;
-    --accent-soft: #16304a;
-    --coin: #ffd447;
-    --coin-soft: #3a3117;
-    --pipe: #5cc76b;
-    --pipe-soft: #17331d;
+    --background: #0f1220;
+    --foreground: #e7ecfa;
+    --surface: #191e30;
+    --surface-hover: #252c45;
+    --border: #39425f;
+    --border-strong: #7a86ad;
+    --muted: #98a3c5;
+    --accent: #5f92ff;
+    --accent-hover: #8db0ff;
+    --accent-soft: #1b2749;
+    --coin: #ffc93c;
+    --coin-soft: #3d3115;
+    --pipe: #3fd07f;
+    --pipe-soft: #10331f;
     --fire: #ff6b5e;
-    --fire-soft: #3a1d1b;
-    --brick: #a5552a;
-    --sky: #274b74;
-    --edge: #00000059;
+    --fire-soft: #3d1c19;
+    --brick: #d0743a;
+    --sky: #2a4f7c;
+    --edge: #000000;
+    --edge-soft: #00000066;
     --grass-back: #1c4526;
     --grass-mid: #275c32;
     --grass-front: #35773f;
@@ -120,44 +150,81 @@ body {
     sans-serif;
 }
 
-/* ---------- ตัวอักษรหัวข้อ ----------
-   ใช้ IBM Plex Sans Thai ตัวเดียวกับเนื้อความ แต่หนักกว่าและบีบช่องไฟเล็กน้อย
-   ฟอนต์หัวข้อคนละสายพันธุ์ทำให้หน้าตาไม่นิ่ง — ต่างกันที่น้ำหนักก็พอแล้ว */
-.font-display,
+/* ---------- ตัวอักษร ----------
+   ฟอนต์พิกเซลไม่มีตัวไหนมีสระ/วรรณยุกต์ไทย ใช้กับไทยแล้วจะกลายเป็นสี่เหลี่ยม
+   จึงใช้ได้เฉพาะอังกฤษกับตัวเลข (ชื่อแอป รหัสงาน ป้ายกำกับ ตัวเลขสถิติ)
+   ส่วนหัวข้อภาษาไทยใช้ Plex หนัก ๆ — ความเป็น 8-bit มาจากรูปทรงและสีแทน */
+.font-pixel {
+  font-family: var(--font-app-pixel), var(--font-app-sans), sans-serif;
+  letter-spacing: 0.02em;
+  /* ฟอนต์พิกเซลตัวโตกว่าปกติที่ px เท่ากัน ต้องหดลงให้เข้ากับเนื้อความรอบข้าง */
+  font-size: 0.82em;
+  line-height: 1.6;
+}
+
 h1,
 h2,
 h3 {
-  font-family: var(--font-sans), system-ui, sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.35;
 }
 
-/* ---------- ปุ่ม/การ์ด ----------
-   เงาบางและยกขึ้นนิดเดียวตอน hover — ให้รู้ว่ากดได้โดยไม่ต้องทำเป็นปุ่มตู้เกม */
-.block-edge {
-  box-shadow:
-    0 1px 2px 0 #0000000f,
-    0 4px 12px -4px #0000001a;
+/* ป้ายกำกับหมวด — พิกเซล ตัวพิมพ์ใหญ่ ช่องไฟกว้าง
+   ตัวสำรองเป็น Plex Sans Thai (ไม่ใช่ mono) เพราะป้ายบางอันเป็นชื่อสถานะที่ผู้ใช้ตั้งเอง
+   ถ้าเป็นไทยจะได้ตกมาที่ฟอนต์ของแอปเอง ไม่ใช่ฟอนต์ default ของเครื่อง */
+.pixel-label {
+  font-family: var(--font-app-pixel), var(--font-app-sans), sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
 }
+
+/* ---------- ปุ่ม/การ์ด ----------
+   เงาทึบเยื้องลงขวา ไม่มี blur — เหมือน sprite สองชั้นซ้อนกัน */
+.block-edge {
+  box-shadow: 3px 3px 0 0 var(--edge-soft);
+}
+
 .btn-block {
-  box-shadow: 0 1px 2px 0 #0000001a;
+  box-shadow: 3px 3px 0 0 var(--edge);
   transition:
-    transform 140ms ease-out,
-    box-shadow 140ms ease-out,
-    background-color 140ms ease-out;
+    transform 90ms steps(2, end),
+    box-shadow 90ms steps(2, end),
+    background-color 120ms ease-out;
 }
 .btn-block:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px -2px #00000026;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 var(--edge);
 }
+/* กดแล้วยุบไปทับเงาพอดี — จังหวะเดียวกับปุ่มบนตู้เกม */
 .btn-block:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 2px 0 #0000001a;
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--edge);
+}
+
+/* กรอบของสิ่งที่กดได้ — หนา 2px สีเดียว ไม่ไล่เฉด */
+.pixel-border {
+  border: 2px solid var(--border-strong);
+}
+
+/* โฟกัสคีย์บอร์ด — กรอบทึบสี่เหลี่ยม มองเห็นชัดบนทุกพื้น */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* แถบความคืบหน้าแบบ 8-bit — เติมทีละช่อง ไม่ไล่เฉด */
+.pixel-meter {
+  background-image: repeating-linear-gradient(
+    90deg,
+    currentColor 0 6px,
+    transparent 6px 8px
+  );
 }
 
 /* ---------- ฉากประดับ ---------- */
-/* ท้องฟ้าไล่เฉดของฮีโร่ — จางลงหาสีพื้นจนไม่มีรอยต่อ */
 .sky-gradient {
   background: linear-gradient(
     180deg,
@@ -167,8 +234,24 @@ h3 {
   );
 }
 
+/* เส้นสแกนจอ CRT — จาง ๆ พอให้รู้สึก ไม่รบกวนการอ่าน
+   ใช้กับพื้นหลังฉากใหญ่เท่านั้น ไม่ใช้ทับข้อความ */
+.scanlines {
+  position: relative;
+}
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    #0000000a 0 1px,
+    transparent 1px 3px
+  );
+}
+
 /* ---------- ลูกเล่นเคลื่อนไหว ---------- */
-/* เผยตอนเลื่อนถึง — เริ่มจางแล้วเลื่อนขึ้น (ใส่ค่าเริ่มต้นให้ JS toggle) */
 .reveal {
   opacity: 0;
   transform: translateY(18px);
@@ -181,14 +264,19 @@ h3 {
   transform: none;
 }
 
-/* การ์ดเอียงตอน hover — ใช้กับการ์ดโชว์เคสเท่านั้น ไม่ใช้กับการ์ดงานจริง */
-.tilt-card {
-  transition:
-    transform 200ms ease-out,
-    box-shadow 200ms ease-out;
+/* กะพริบแบบเคอร์เซอร์เกมยุคนั้น — ใช้กับตัวชี้เดียวเท่านั้น */
+@keyframes blink-step {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
-.tilt-card:hover {
-  transform: translateY(-6px) rotate(-1.2deg) scale(1.02);
+.anim-blink {
+  animation: blink-step 1s steps(1, end) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -197,8 +285,8 @@ h3 {
     transform: none;
     transition: none;
   }
-  .tilt-card:hover {
-    transform: none;
+  .anim-blink {
+    animation: none;
   }
   .btn-block,
   .btn-block:hover,
@@ -212,15 +300,15 @@ h3 {
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.97);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 .modal-panel {
-  animation: modal-in 180ms ease-out;
+  animation: modal-in 120ms steps(3, end);
 }
 @media (prefers-reduced-motion: reduce) {
   .modal-panel {
@@ -240,7 +328,7 @@ h3 {
   }
 }
 .slide-over-panel {
-  animation: slide-over-in 200ms ease-out;
+  animation: slide-over-in 150ms steps(4, end);
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-over-panel {
@@ -254,21 +342,21 @@ h3 {
 }
 .rich-text h1 {
   font-size: 1.4em;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 .rich-text h2 {
   font-size: 1.2em;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 .rich-text h3 {
   font-size: 1.05em;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 .rich-text ul {
-  list-style: disc;
+  list-style: square;
   padding-left: 1.4em;
 }
 .rich-text ol {
@@ -284,25 +372,26 @@ h3 {
   text-decoration: underline;
 }
 .rich-text blockquote {
-  border-left: 3px solid var(--border);
+  border-left: 3px solid var(--border-strong);
   padding-left: 0.9em;
   color: var(--muted);
 }
 .rich-text code {
   background: var(--surface-hover);
-  border-radius: 4px;
+  border: 1px solid var(--border);
   padding: 0.1em 0.35em;
   font-family: var(--font-mono), monospace;
   font-size: 0.9em;
 }
 .rich-text pre {
   background: var(--surface-hover);
-  border-radius: 6px;
+  border: 1px solid var(--border);
   padding: 0.75em 0.9em;
   overflow-x: auto;
 }
 .rich-text pre code {
   background: transparent;
+  border: 0;
   padding: 0;
 }
 /* placeholder ของ editor ตอนว่าง (TipTap Placeholder extension) */

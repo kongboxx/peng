@@ -146,7 +146,7 @@ function NavItem({
 /** ตัวย่อ key เป็น badge สี่เหลี่ยม (เหมือน avatar โปรเจกต์ของ Jira) */
 function ProjectBadge({ pkey }: { pkey: string }) {
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent/15 text-[10px] font-bold text-accent uppercase">
+    <span className="pixel-label flex h-6 w-6 shrink-0 items-center justify-center border border-accent/40 bg-accent/15 text-accent">
       {pkey.slice(0, 2)}
     </span>
   );
@@ -258,7 +258,7 @@ export function AppShell({
 
           {projects.length > 0 && (
             <div className="mt-5">
-              <p className="px-3 pt-2 pb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+              <p className="pixel-label px-3 pt-2 pb-2 text-muted">
                 {dict.nav.myProjects}
               </p>
               <div className="flex flex-col gap-1">

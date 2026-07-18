@@ -136,12 +136,13 @@ export default async function Home({ searchParams }: Props) {
 
       <main className="flex flex-1 flex-col">
         {/* ---------- ฮีโร่ ---------- */}
-        <section className="sky-gradient relative overflow-hidden">
+        <section className="sky-gradient scanlines relative overflow-hidden">
           <div
             className={`${CONTAINER} grid items-center gap-14 px-6 pt-20 pb-28 sm:px-8 sm:pt-28 sm:pb-36 lg:grid-cols-[1fr_1fr]`}
           >
             <div className="reveal flex flex-col items-start gap-6">
-              <span className="rounded-lg bg-background/70 px-3 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/20">
+              {/* ข้อความไทยล้วน — ใช้ pixel-label ไม่ได้ ความเป็น 8-bit มาจากกรอบหนากับมุมฉากแทน */}
+              <span className="border-2 border-accent bg-background/80 px-3 py-1.5 text-xs font-bold text-accent">
                 วางแผนงานของทีม เป็นภาษาไทยทั้งระบบ
               </span>
               <h1 className="text-4xl font-semibold sm:text-5xl">
@@ -177,7 +178,7 @@ export default async function Home({ searchParams }: Props) {
                   <span className="h-2 w-2 rounded-full bg-muted/50" />
                   <span className="h-2 w-2 rounded-full bg-muted/50" />
                   <span className="h-2 w-2 rounded-full bg-muted/50" />
-                  <span className="ml-2 font-mono text-xs text-muted">
+                  <span className="ml-2 font-pixel text-xs text-muted">
                     PENG / บอร์ด
                   </span>
                 </div>
@@ -276,7 +277,7 @@ export default async function Home({ searchParams }: Props) {
                   className="reveal flex flex-col gap-3 border-t-2 border-accent pt-5"
                   style={{ transitionDelay: `${i * 80}ms` }}
                 >
-                  <span className="font-mono text-sm font-semibold text-accent">
+                  <span className="font-pixel text-sm font-semibold text-accent">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="text-xl font-semibold">{s.title}</h3>
