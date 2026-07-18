@@ -5,6 +5,10 @@ const DEFAULT_REDIRECT = "/dashboard";
  * พอจะส่งต่อให้ signIn({ redirectTo }) ได้ — ต้องเป็น relative path ขึ้นต้น
  * ด้วย "/" เดี่ยวเท่านั้น (กัน open-redirect):
  * - ปฏิเสธค่าที่ไม่ใช่ string / ว่างเปล่า
+ * - ปฏิเสธค่าที่มี control character (tab, LF, CR ฯลฯ) แทรกอยู่ที่ไหนก็ตาม —
+ *   เบราว์เซอร์ตัดอักขระเหล่านี้ทิ้งก่อน parse URL ตามสเปก WHATWG (เช่น
+ *   "/\t//evil.com" ถูกเบราว์เซอร์มองเป็น "//evil.com") จึงต้องปฏิเสธไปเลย
+ *   แทนที่จะ sanitize เงียบๆ เพราะปลายทางที่มี control character ไม่มีทางถูกต้อง
  * - ปฏิเสธ "//evil.com" และ "/\evil.com" (protocol-relative URL — เบราว์เซอร์
  *   บางตัวตีความ backslash เป็น forward slash เลยต้องกันด้วย)
  * - ปฏิเสธ path ที่แฝง scheme เช่น "/ javascript:alert(1)" (เบราว์เซอร์ trim
@@ -12,9 +16,11 @@ const DEFAULT_REDIRECT = "/dashboard";
  */
 export function isSafeRedirectPath(path: unknown): path is string {
   if (typeof path !== "string" || path.length === 0) return false;
-  if (!path.startsWith("/")) return false;
-  if (path.startsWith("//") || path.startsWith("/\\")) return false;
-  if (/^\/\s*[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) return false;
+  const stripped = path.replace(/[\x00-\x1f\x7f]/g, "");
+  if (stripped !== path) return false;
+  if (!stripped.startsWith("/")) return false;
+  if (stripped.startsWith("//") || stripped.startsWith("/\\")) return false;
+  if (/^\/\s*[a-zA-Z][a-zA-Z0-9+.-]*:/.test(stripped)) return false;
   return true;
 }
 
