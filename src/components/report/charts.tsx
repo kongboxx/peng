@@ -143,8 +143,9 @@ export function BurndownChart({
     .filter((s): s is string => s !== null)
     .join(" ");
 
-  // เส้นแนวนอนอ้างอิง (0 / กลาง / เต็ม)
-  const yTicks = [0, Math.round(yMax / 2), yMax];
+  // เส้นแนวนอนอ้างอิง (0 / กลาง / เต็ม) — ตัดค่าซ้ำออก
+  // เช่น sprint ที่ยังไม่มี points: yMax=1 จะได้ [0,1,1] ทำให้ key ซ้ำ
+  const yTicks = [...new Set([0, Math.round(yMax / 2), yMax])];
   const unitLabel = unit === "points" ? "points" : "งาน";
 
   return (

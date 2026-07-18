@@ -18,6 +18,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+import { Modal } from "@/components/ui/Modal";
+
 export interface BacklogCard {
   _id: string;
   key: string;
@@ -51,9 +53,150 @@ interface Props {
   typeIcons: Record<string, string>;
   canRank: boolean;
   canManageSprint: boolean;
+  nextSprintName: string;
 }
 
 const BACKLOG = "backlog";
+
+/** ISO → "YYYY-MM-DD" สำหรับ <input type="date"> (อ่านเป็น UTC ให้ตรงกับที่เก็บ) */
+function toDateInput(iso: string | null): string {
+  return iso ? iso.slice(0, 10) : "";
+}
+
+const field =
+  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm outline-none focus:border-foreground/40";
+const label = "flex flex-col gap-1 text-xs font-medium text-foreground/70";
+
+/**
+ * ฟอร์มสร้าง/แก้ไข sprint — sprint ที่ไม่มีช่วงวันจะทำ burndown ไม่ได้
+ * จึงให้กรอกวันตั้งแต่ตอนสร้าง
+ */
+function SprintFormModal({
+  mode,
+  initial,
+  onClose,
+  onSubmit,
+}: {
+  mode: "create" | "edit";
+  initial: { name: string; goal: string; startDate: string; endDate: string };
+  onClose: () => void;
+  onSubmit: (values: {
+    name: string;
+    goal: string;
+    startDate: string;
+    endDate: string;
+  }) => Promise<string | null>;
+}) {
+  const [name, setName] = useState(initial.name);
+  const [goal, setGoal] = useState(initial.goal);
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [endDate, setEndDate] = useState(initial.endDate);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dateOrderBad = Boolean(startDate && endDate && endDate < startDate);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || dateOrderBad) return;
+    setBusy(true);
+    setError(null);
+    const msg = await onSubmit({ name, goal, startDate, endDate });
+    if (msg) {
+      setError(msg);
+      setBusy(false);
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={mode === "create" ? "สร้าง Sprint" : "แก้ไข Sprint"}
+      size="sm"
+    >
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {error && (
+          <p
+            role="alert"
+            className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
+        <label className={label}>
+          ชื่อ Sprint
+          <input
+            autoFocus
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={field}
+          />
+        </label>
+        <label className={label}>
+          เป้าหมาย (ไม่บังคับ)
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            className={`${field} resize-none`}
+          />
+        </label>
+        <div className="flex gap-3">
+          <label className={`${label} flex-1`}>
+            วันเริ่ม
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={field}
+            />
+          </label>
+          <label className={`${label} flex-1`}>
+            วันสิ้นสุด
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className={field}
+            />
+          </label>
+        </div>
+        <p className="text-xs text-foreground/50">
+          ต้องมีทั้งวันเริ่มและวันสิ้นสุด กราฟ burndown ในหน้า Reports จึงจะขึ้น
+        </p>
+        {dateOrderBad && (
+          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            วันสิ้นสุดต้องไม่มาก่อนวันเริ่ม
+          </p>
+        )}
+        <div className="mt-1 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-foreground/20 px-3 py-1.5 text-sm hover:bg-foreground/5"
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            disabled={busy || dateOrderBad}
+            aria-busy={busy}
+            className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background disabled:opacity-50"
+          >
+            {busy ? "กำลังบันทึก…" : mode === "create" ? "สร้าง" : "บันทึก"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function StoryPoints({
   card,
@@ -216,11 +359,26 @@ export default function BacklogClient({
   typeIcons,
   canRank,
   canManageSprint,
+  nextSprintName,
 }: Props) {
   const router = useRouter();
   const [sprints, setSprints] = useState<SprintGroup[]>(initialSprints);
   const [backlog, setBacklog] = useState<BacklogCard[]>(initialBacklog);
   const [error, setError] = useState<string | null>(null);
+  /** null = ปิด, "create" = สร้างใหม่, SprintGroup = แก้ไขตัวนั้น */
+  const [form, setForm] = useState<"create" | SprintGroup | null>(null);
+
+  // state ด้านบนเป็นสำเนาไว้ทำ optimistic update ตอนลาก — ต้อง sync เมื่อ
+  // router.refresh() ส่ง props ชุดใหม่มา ไม่งั้นผลจากปุ่มสร้าง/แก้ไข/เริ่ม/ปิด sprint
+  // จะไม่ขึ้นบนจอ (pattern "ปรับ state ตอน props เปลี่ยน" ของ React)
+  const [serverSprints, setServerSprints] = useState(initialSprints);
+  const [serverBacklog, setServerBacklog] = useState(initialBacklog);
+  if (serverSprints !== initialSprints || serverBacklog !== initialBacklog) {
+    setServerSprints(initialSprints);
+    setServerBacklog(initialBacklog);
+    setSprints(initialSprints);
+    setBacklog(initialBacklog);
+  }
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -355,9 +513,40 @@ export default function BacklogClient({
     }
   }
 
-  async function createSprint() {
-    const name = `Sprint ${sprints.length + 1}`;
-    await sprintAction(`/api/projects/${projectKey}/sprints`, { name });
+  /** คืน error message ถ้าไม่สำเร็จ, null ถ้าสำเร็จ */
+  async function saveSprint(values: {
+    name: string;
+    goal: string;
+    startDate: string;
+    endDate: string;
+  }): Promise<string | null> {
+    const editing = form !== "create" && form !== null ? form : null;
+    const body = {
+      name: values.name,
+      goal: values.goal.trim() === "" ? null : values.goal,
+      startDate: values.startDate,
+      endDate: values.endDate,
+    };
+    try {
+      const res = await fetch(
+        editing
+          ? `/api/sprints/${editing._id}`
+          : `/api/projects/${projectKey}/sprints`,
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) {
+        const b = await res.json().catch(() => null);
+        return b?.error?.message ?? "บันทึกไม่สำเร็จ";
+      }
+      router.refresh();
+      return null;
+    } catch {
+      return "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";
+    }
   }
 
   const sumPoints = (cards: BacklogCard[]) =>
@@ -392,10 +581,20 @@ export default function BacklogClient({
                 </span>
                 <span className="text-xs text-foreground/50">
                   {s.cards.length} งาน · {sumPoints(s.cards)} pts
+                  {s.startDate && s.endDate
+                    ? ` · ${toDateInput(s.startDate)} → ${toDateInput(s.endDate)}`
+                    : " · ยังไม่ตั้งวันที่"}
                 </span>
               </div>
               {canManageSprint && (
                 <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm(s)}
+                    className="rounded-md border border-foreground/20 px-3 py-1 text-xs hover:bg-foreground/5"
+                  >
+                    แก้ไข
+                  </button>
                   {s.state === "FUTURE" && (
                     <button
                       type="button"
@@ -454,7 +653,7 @@ export default function BacklogClient({
             {canManageSprint && (
               <button
                 type="button"
-                onClick={createSprint}
+                onClick={() => setForm("create")}
                 className="rounded-md border border-foreground/20 px-3 py-1 text-xs hover:bg-foreground/5"
               >
                 + สร้าง Sprint
@@ -480,6 +679,24 @@ export default function BacklogClient({
           </SortableContext>
         </section>
       </DndContext>
+
+      {form && (
+        <SprintFormModal
+          mode={form === "create" ? "create" : "edit"}
+          initial={
+            form === "create"
+              ? { name: nextSprintName, goal: "", startDate: "", endDate: "" }
+              : {
+                  name: form.name,
+                  goal: form.goal ?? "",
+                  startDate: toDateInput(form.startDate),
+                  endDate: toDateInput(form.endDate),
+                }
+          }
+          onClose={() => setForm(null)}
+          onSubmit={saveSprint}
+        />
+      )}
     </div>
   );
 }

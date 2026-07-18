@@ -46,6 +46,8 @@ export interface BacklogView {
   sprints: SprintGroup[];
   backlog: BacklogCard[];
   backlogPoints: number;
+  /** ชื่อ default ของ sprint ถัดไป — นับรวม sprint ที่ปิดแล้วด้วย กันชื่อซ้ำ */
+  nextSprintName: string;
 }
 
 function toCard(i: IIssue, statusName: Map<string, string>): BacklogCard {
@@ -86,11 +88,12 @@ export async function getBacklogView(
     typeIcons[t._id.toString()] = t.icon ?? "•";
   }
 
-  const [issues, sprints] = await Promise.all([
+  const [issues, sprints, sprintTotal] = await Promise.all([
     Issue.find({ projectId: project._id, deletedAt: null }).lean<IIssue[]>(),
     Sprint.find({ projectId: project._id, state: { $ne: "CLOSED" } })
       .sort({ createdAt: 1 })
       .lean<ISprint[]>(),
+    Sprint.countDocuments({ projectId: project._id }),
   ]);
 
   const cards = issues.map((i) => toCard(i, statusName));
@@ -127,6 +130,7 @@ export async function getBacklogView(
     sprints: sprintGroups,
     backlog,
     backlogPoints: sumPoints(backlog),
+    nextSprintName: `Sprint ${sprintTotal + 1}`,
   };
 }
 

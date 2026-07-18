@@ -12,10 +12,33 @@ import { errors } from "@/server/errors/AppError";
 import { requirePermission } from "@/server/auth/rbac";
 import {
   createSprintSchema,
+  updateSprintSchema,
   completeSprintSchema,
+  dateRangeOk,
 } from "@/server/validation/sprint.schema";
 import { getProjectForUser } from "./project.service";
 import { getOrCreateBoard } from "./board.service";
+
+/** escape ตัวอักษรพิเศษก่อนใช้ใน regex (ชื่อ sprint ผู้ใช้พิมพ์เองได้) */
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** ชื่อซ้ำในโปรเจกต์เดียวกันไม่ได้ (ไม่สนตัวพิมพ์เล็ก/ใหญ่) */
+async function assertNameAvailable(
+  projectId: Types.ObjectId,
+  name: string,
+  exceptId?: Types.ObjectId,
+) {
+  const clash = await Sprint.findOne({
+    projectId,
+    name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
+    ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+  }).lean<ISprint>();
+  if (clash) {
+    throw errors.conflict(`มี sprint ชื่อ "${clash.name}" อยู่แล้ว`, "name");
+  }
+}
 
 /** สร้าง sprint ใหม่ (state FUTURE) ผูกกับ board ของ project — ต้องมีสิทธิ์ sprint:manage */
 export async function createSprint(
@@ -27,6 +50,7 @@ export async function createSprint(
   const { project, role } = await getProjectForUser(projectKey, userId);
   requirePermission(role, "sprint:manage");
 
+  await assertNameAvailable(project._id, data.name);
   const board = await getOrCreateBoard(project);
 
   const sprint = await Sprint.create({
@@ -39,6 +63,52 @@ export async function createSprint(
     state: "FUTURE",
   });
   return sprint.toObject();
+}
+
+/**
+ * แก้ไข sprint ที่ยังไม่ปิด (ชื่อ/เป้าหมาย/ช่วงวัน) — ต้องมีสิทธิ์ sprint:manage.
+ * ช่วงวันตรวจหลัง merge กับค่าเดิม เพราะผู้ใช้ส่งมาแค่บาง field ได้
+ */
+export async function updateSprint(
+  sprintId: string,
+  input: unknown,
+  userId: string,
+): Promise<ISprint> {
+  const data = updateSprintSchema.parse(input);
+  const { sprint, role } = await resolveSprint(sprintId, userId);
+  requirePermission(role, "sprint:manage");
+
+  if (sprint.state === "CLOSED") {
+    throw errors.unprocessable("sprint ที่ปิดแล้วแก้ไขไม่ได้");
+  }
+
+  const merged = {
+    startDate:
+      data.startDate !== undefined
+        ? data.startDate
+        : (sprint.startDate ?? null),
+    endDate:
+      data.endDate !== undefined ? data.endDate : (sprint.endDate ?? null),
+  };
+  if (!dateRangeOk(merged)) {
+    throw errors.validation("วันสิ้นสุดต้องไม่มาก่อนวันเริ่ม", "endDate");
+  }
+
+  if (data.name !== undefined && data.name !== sprint.name) {
+    await assertNameAvailable(sprint.projectId, data.name, sprint._id);
+  }
+
+  const set: Record<string, unknown> = { ...merged };
+  if (data.name !== undefined) set.name = data.name;
+  if (data.goal !== undefined) set.goal = data.goal ?? null;
+
+  const updated = await Sprint.findByIdAndUpdate(
+    sprint._id,
+    { $set: set },
+    { new: true },
+  ).lean<ISprint>();
+  if (!updated) throw errors.notFound("ไม่พบ sprint นี้");
+  return updated;
 }
 
 /** โหลด sprint + project + role (ตรวจสิทธิ์) */
@@ -91,17 +161,31 @@ export async function startSprint(
     );
   }
 
-  const updated = await Sprint.findByIdAndUpdate(
-    sprint._id,
-    {
-      $set: {
-        state: "ACTIVE",
-        startDate: sprint.startDate ?? new Date(),
+  // เงื่อนไข state อยู่ใน filter + unique index (boardId, state:ACTIVE) กันกดเริ่มพร้อมกัน
+  let updated: ISprint | null;
+  try {
+    updated = await Sprint.findOneAndUpdate(
+      { _id: sprint._id, state: "FUTURE" },
+      {
+        $set: {
+          state: "ACTIVE",
+          startDate: sprint.startDate ?? new Date(),
+        },
       },
-    },
-    { new: true },
-  ).lean<ISprint>();
-  return updated!;
+      { new: true },
+    ).lean<ISprint>();
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      throw errors.conflict(
+        "มี sprint ที่กำลัง active อยู่แล้ว ต้องปิดก่อนจึงเริ่มใหม่ได้",
+      );
+    }
+    throw err;
+  }
+  if (!updated) {
+    throw errors.conflict("สถานะ sprint เพิ่งถูกเปลี่ยน กรุณาลองใหม่");
+  }
+  return updated;
 }
 
 /**

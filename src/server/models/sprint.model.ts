@@ -43,6 +43,11 @@ const sprintSchema = new Schema<ISprint>(
 // query sprint ของ board ตามสถานะ (เช็ค active = 1 ต่อ board — BR-004)
 sprintSchema.index({ boardId: 1, state: 1 });
 sprintSchema.index({ projectId: 1, state: 1 });
+// BR-004 ระดับ DB: 1 board มี sprint ACTIVE ได้ทีละ 1 — กันเคสกดเริ่มพร้อมกัน 2 ครั้ง
+sprintSchema.index(
+  { boardId: 1 },
+  { unique: true, partialFilterExpression: { state: "ACTIVE" } },
+);
 
 export const Sprint: Model<ISprint> =
   (mongoose.models.Sprint as Model<ISprint>) ??

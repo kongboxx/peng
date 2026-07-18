@@ -40,6 +40,7 @@ export default async function BacklogPage({ params }: Props) {
         typeIcons={view.typeIcons}
         canRank={canRank}
         canManageSprint={canManageSprint}
+        nextSprintName={view.nextSprintName}
       />
     </div>
   );
