@@ -8,7 +8,7 @@ import {
 import { ISSUE_LEVEL } from "@/lib/constants";
 import { getBoardForProject } from "@/server/services/board.service";
 import { listSavedFilters } from "@/server/services/saved-filter.service";
-import { can } from "@/server/auth/rbac";
+import { can, roleAtLeast } from "@/server/auth/rbac";
 import BoardClient from "@/components/board/BoardClient";
 
 interface Props {
@@ -38,6 +38,7 @@ export default async function BoardPage({ params }: Props) {
 
   const canTransition = can(role, "issue:transition");
   const canCreateIssue = can(role, "issue:write");
+  const canManageColumns = roleAtLeast(role, "Manager");
 
   // ชนิดงาน default สำหรับ quick-add — ตัวแรกระดับ STANDARD (Story/Task) ไม่งั้นตัวแรกสุด
   const defaultType =
@@ -88,6 +89,7 @@ export default async function BoardPage({ params }: Props) {
         memberImages={memberImages}
         canTransition={canTransition}
         canCreateIssue={canCreateIssue}
+        canManageColumns={canManageColumns}
         defaultTypeId={defaultTypeId}
         savedFilters={savedFilters}
       />

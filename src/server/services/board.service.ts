@@ -1,12 +1,20 @@
-import { type ClientSession } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 
 import {
   Board,
   Issue,
+  Project,
   type IBoard,
+  type IBoardColumn,
   type IIssue,
   type IProject,
+  type IStatus,
+  type ITransition,
 } from "@/server/models";
+import { STATUS_CATEGORIES, type StatusCategory } from "@/lib/constants";
+import { connectDB } from "@/server/db/connect";
+import { errors } from "@/server/errors/AppError";
+import { requireProjectPermission } from "@/server/auth/rbac";
 import { getProjectForUser } from "./project.service";
 import { buildDefaultBoardColumns } from "./project-defaults";
 
@@ -145,3 +153,226 @@ export async function getBoardForProject(
 }
 
 export { getOrCreateBoard };
+
+/* ────────────────────────────────────────────────────────────────────────
+ * จัดการคอลัมน์บนบอร์ด (เฟส 1) — ผูก 1:1 คอลัมน์ = สถานะ แบบ Jira team-managed.
+ * ทุกฟังก์ชัน guard สิทธิ์ Manager+ (project:updateSettings) เหมือนตั้งค่าอื่น ๆ.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/** โหลด project + guard สิทธิ์แก้ตั้งค่า (Admin/Manager) */
+async function loadForManage(
+  projectKey: string,
+  userId: string,
+): Promise<IProject> {
+  const { project } = await getProjectForUser(projectKey, userId);
+  requireProjectPermission(
+    project.members.map((m) => ({ userId: m.userId.toString(), role: m.role })),
+    userId,
+    "project:updateSettings",
+  );
+  return project;
+}
+
+/** ตรวจ + คืนชื่อคอลัมน์ที่ trim แล้ว (ห้ามว่าง/ยาวเกิน) */
+function cleanColumnName(raw: unknown): string {
+  const name = typeof raw === "string" ? raw.trim() : "";
+  if (!name) throw errors.unprocessable("ชื่อคอลัมน์ห้ามว่าง", "name");
+  if (name.length > 60)
+    throw errors.unprocessable("ชื่อคอลัมน์ยาวเกินไป", "name");
+  return name;
+}
+
+/**
+ * เพิ่มคอลัมน์ใหม่ = เพิ่ม status (พร้อมหมวด) + transition ไป-กลับกับทุกสถานะเดิม
+ * (BR-003 ให้ลากการ์ดเข้า/ออกได้) + เพิ่มคอลัมน์ที่ผูกสถานะนั้น.
+ */
+export async function addBoardColumn(
+  projectKey: string,
+  input: { name: unknown; category: unknown },
+  userId: string,
+): Promise<void> {
+  const project = await loadForManage(projectKey, userId);
+  const name = cleanColumnName(input.name);
+  const category = input.category as StatusCategory;
+  if (!STATUS_CATEGORIES.includes(category)) {
+    throw errors.unprocessable("หมวดสถานะไม่ถูกต้อง", "category");
+  }
+
+  const board = await getOrCreateBoard(project);
+  if (board.columns.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    throw errors.conflict("มีคอลัมน์ชื่อนี้อยู่แล้ว");
+  }
+
+  const statusId = new Types.ObjectId();
+  const maxStatusOrder = project.workflow.statuses.reduce(
+    (m, s) => Math.max(m, s.order),
+    0,
+  );
+  const status: IStatus = {
+    _id: statusId,
+    name,
+    category,
+    order: maxStatusOrder + 1,
+  };
+
+  const newTransitions: ITransition[] = [];
+  for (const s of project.workflow.statuses) {
+    newTransitions.push({
+      _id: new Types.ObjectId(),
+      name: `→ ${status.name}`,
+      fromStatusId: s._id,
+      toStatusId: statusId,
+    });
+    newTransitions.push({
+      _id: new Types.ObjectId(),
+      name: `→ ${s.name}`,
+      fromStatusId: statusId,
+      toStatusId: s._id,
+    });
+  }
+
+  const maxColOrder = board.columns.reduce((m, c) => Math.max(m, c.order), 0);
+  const column: IBoardColumn = {
+    _id: new Types.ObjectId(),
+    name,
+    statusIds: [statusId],
+    order: maxColOrder + 1,
+  };
+
+  await connectDB();
+  await Project.updateOne(
+    { _id: project._id },
+    {
+      $push: {
+        "workflow.statuses": status,
+        "workflow.transitions": { $each: newTransitions },
+      },
+    },
+  );
+  await Board.updateOne(
+    { projectId: project._id },
+    { $push: { columns: column } },
+  );
+}
+
+/** เปลี่ยนชื่อคอลัมน์ + ชื่อสถานะที่ผูกอยู่ (1:1) */
+export async function renameBoardColumn(
+  projectKey: string,
+  columnId: string,
+  rawName: unknown,
+  userId: string,
+): Promise<void> {
+  const project = await loadForManage(projectKey, userId);
+  const name = cleanColumnName(rawName);
+  const board = await getOrCreateBoard(project);
+  const col = board.columns.find((c) => c._id.toString() === columnId);
+  if (!col) throw errors.notFound("ไม่พบคอลัมน์ที่ต้องการแก้");
+  if (
+    board.columns.some(
+      (c) =>
+        c._id.toString() !== columnId &&
+        c.name.toLowerCase() === name.toLowerCase(),
+    )
+  ) {
+    throw errors.conflict("มีคอลัมน์ชื่อนี้อยู่แล้ว");
+  }
+
+  await connectDB();
+  await Board.updateOne(
+    { projectId: project._id, "columns._id": new Types.ObjectId(columnId) },
+    { $set: { "columns.$.name": name } },
+  );
+  if (col.statusIds.length > 0) {
+    await Project.bulkWrite(
+      col.statusIds.map((sid) => ({
+        updateOne: {
+          filter: { _id: project._id, "workflow.statuses._id": sid },
+          update: { $set: { "workflow.statuses.$.name": name } },
+        },
+      })),
+    );
+  }
+}
+
+/**
+ * ลบคอลัมน์ + สถานะ + transition ที่อ้างสถานะนั้น.
+ * บล็อกถ้ายังมีการ์ดในคอลัมน์ หรือเหลือคอลัมน์เดียว (พฤติกรรม Jira).
+ */
+export async function deleteBoardColumn(
+  projectKey: string,
+  columnId: string,
+  userId: string,
+): Promise<void> {
+  const project = await loadForManage(projectKey, userId);
+  const board = await getOrCreateBoard(project);
+  if (board.columns.length <= 1) {
+    throw errors.unprocessable("ต้องเหลืออย่างน้อย 1 คอลัมน์");
+  }
+  const col = board.columns.find((c) => c._id.toString() === columnId);
+  if (!col) throw errors.notFound("ไม่พบคอลัมน์ที่ต้องการลบ");
+
+  await connectDB();
+  const cardCount = await Issue.countDocuments({
+    projectId: project._id,
+    deletedAt: null,
+    statusId: { $in: col.statusIds },
+  });
+  if (cardCount > 0) {
+    throw errors.unprocessable(
+      `คอลัมน์นี้มี ${cardCount} งานอยู่ — ย้ายการ์ดออกก่อนจึงจะลบได้`,
+    );
+  }
+
+  await Board.updateOne(
+    { projectId: project._id },
+    { $pull: { columns: { _id: new Types.ObjectId(columnId) } } },
+  );
+  await Project.updateOne(
+    { _id: project._id },
+    {
+      $pull: {
+        "workflow.statuses": { _id: { $in: col.statusIds } },
+        "workflow.transitions": {
+          $or: [
+            { fromStatusId: { $in: col.statusIds } },
+            { toStatusId: { $in: col.statusIds } },
+          ],
+        },
+      },
+    },
+  );
+}
+
+/** สลับลำดับคอลัมน์กับเพื่อนบ้าน (ซ้าย/ขวา) */
+export async function moveBoardColumn(
+  projectKey: string,
+  columnId: string,
+  direction: "left" | "right",
+  userId: string,
+): Promise<void> {
+  const project = await loadForManage(projectKey, userId);
+  const board = await getOrCreateBoard(project);
+  const sorted = [...board.columns].sort((a, b) => a.order - b.order);
+  const idx = sorted.findIndex((c) => c._id.toString() === columnId);
+  if (idx === -1) throw errors.notFound("ไม่พบคอลัมน์ที่ต้องการย้าย");
+  const swapWith = direction === "left" ? idx - 1 : idx + 1;
+  if (swapWith < 0 || swapWith >= sorted.length) return; // สุดขอบแล้ว
+
+  const a = sorted[idx];
+  const b = sorted[swapWith];
+  await connectDB();
+  await Board.bulkWrite([
+    {
+      updateOne: {
+        filter: { projectId: project._id, "columns._id": a._id },
+        update: { $set: { "columns.$.order": b.order } },
+      },
+    },
+    {
+      updateOne: {
+        filter: { projectId: project._id, "columns._id": b._id },
+        update: { $set: { "columns.$.order": a.order } },
+      },
+    },
+  ]);
+}

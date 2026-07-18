@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   DragOverlay,
@@ -17,6 +18,13 @@ import {
 import { SavedFilters } from "./SavedFilters";
 import { BulkActionBar, type BulkChanges } from "./BulkActionBar";
 import { Avatar } from "@/components/ui/Avatar";
+import { type StatusCategory } from "@/lib/constants";
+import {
+  addColumnAction,
+  renameColumnAction,
+  deleteColumnAction,
+  moveColumnAction,
+} from "@/app/(app)/projects/[projectKey]/board/actions";
 import type {
   BoardFilterCriteria,
   SavedFilterView,
@@ -54,8 +62,19 @@ interface Props {
   memberImages: Record<string, string | null>;
   canTransition: boolean;
   canCreateIssue: boolean;
+  canManageColumns: boolean;
   defaultTypeId: string;
   savedFilters: SavedFilterView[];
+}
+
+/** ตัวจัดการคอลัมน์ (เปลี่ยนชื่อ/ย้าย/ลบ) — ผูกกับคอลัมน์เดียว, ส่งลงหัวคอลัมน์ */
+interface ColumnManage {
+  isFirst: boolean;
+  isLast: boolean;
+  busy: boolean;
+  onRename: (name: string) => void;
+  onMove: (dir: "left" | "right") => void;
+  onDelete: () => void;
 }
 
 const PRIORITY_COLOR: Record<string, string> = {
@@ -518,24 +537,164 @@ function WipBadge({
   );
 }
 
-/** หัวคอลัมน์ (ชื่อ + WipBadge) — ใช้ทั้งโหมดปกติและแถวหัวของ swimlane */
+/** เมนู "⋯" จัดการคอลัมน์ (เปลี่ยนชื่อ/ย้ายซ้าย-ขวา/ลบ) — เฉพาะสิทธิ์ Manager+ */
+function ColumnManageMenu({
+  isFirst,
+  isLast,
+  busy,
+  onStartRename,
+  onMove,
+  onDelete,
+}: {
+  isFirst: boolean;
+  isLast: boolean;
+  busy: boolean;
+  onStartRename: () => void;
+  onMove: (dir: "left" | "right") => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  const item =
+    "flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-surface-hover disabled:opacity-40 disabled:hover:bg-transparent";
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        disabled={busy}
+        aria-label="ตัวเลือกคอลัมน์"
+        title="ตัวเลือกคอลัมน์"
+        className="flex h-6 w-6 items-center justify-center rounded text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+      >
+        ⋯
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-40 rounded-lg border border-border bg-background py-1 text-sm shadow-lg">
+          <button
+            type="button"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              onStartRename();
+            }}
+          >
+            เปลี่ยนชื่อ
+          </button>
+          <button
+            type="button"
+            className={item}
+            disabled={isFirst}
+            onClick={() => {
+              setOpen(false);
+              onMove("left");
+            }}
+          >
+            ← ย้ายซ้าย
+          </button>
+          <button
+            type="button"
+            className={item}
+            disabled={isLast}
+            onClick={() => {
+              setOpen(false);
+              onMove("right");
+            }}
+          >
+            ย้ายขวา →
+          </button>
+          <div className="my-1 border-t border-border" />
+          <button
+            type="button"
+            className={`${item} text-red-600 dark:text-red-400`}
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            ลบคอลัมน์
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** หัวคอลัมน์ (ชื่อ + WipBadge + เมนูจัดการ) — ใช้ทั้งโหมดปกติและแถวหัว swimlane */
 function ColumnHeader({
   name,
   count,
   limit,
   onSetLimit,
+  manage,
 }: {
   name: string;
   count: number;
   limit?: number;
   onSetLimit: (limit: number | null) => void;
+  manage?: ColumnManage;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+
+  function commit() {
+    setEditing(false);
+    const v = draft.trim();
+    if (v && v !== name) manage?.onRename(v);
+  }
+
   return (
-    <div className="flex items-center justify-between px-1">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-        {name}
-      </h3>
-      <WipBadge count={count} limit={limit} onSet={onSetLimit} />
+    <div className="flex items-center justify-between gap-1 px-1">
+      {editing ? (
+        <input
+          autoFocus
+          value={draft}
+          aria-label="ชื่อคอลัมน์"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            }
+            if (e.key === "Escape") {
+              setDraft(name);
+              setEditing(false);
+            }
+          }}
+          className="w-full rounded border border-accent bg-background px-1 py-0.5 text-xs font-semibold uppercase tracking-wide outline-none"
+        />
+      ) : (
+        <h3 className="truncate text-xs font-semibold uppercase tracking-wide text-muted">
+          {name}
+        </h3>
+      )}
+      <div className="flex shrink-0 items-center gap-1">
+        <WipBadge count={count} limit={limit} onSet={onSetLimit} />
+        {manage && !editing && (
+          <ColumnManageMenu
+            isFirst={manage.isFirst}
+            isLast={manage.isLast}
+            busy={manage.busy}
+            onStartRename={() => {
+              setDraft(name);
+              setEditing(true);
+            }}
+            onMove={manage.onMove}
+            onDelete={manage.onDelete}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -669,6 +828,7 @@ function Column({
   selectedIds,
   onToggleSelect,
   openQuickAddSignal,
+  manage,
 }: {
   column: BoardColumn;
   wipLimit?: number;
@@ -684,6 +844,7 @@ function Column({
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
   openQuickAddSignal?: number;
+  manage?: ColumnManage;
 }) {
   const overLimit = wipLimit != null && column.cards.length > wipLimit;
 
@@ -694,6 +855,7 @@ function Column({
         count={column.cards.length}
         limit={wipLimit}
         onSetLimit={onSetLimit}
+        manage={manage}
       />
       <ColumnBody
         droppableId={column._id}
@@ -717,6 +879,103 @@ function Column({
           ) : undefined
         }
       />
+    </div>
+  );
+}
+
+/** คอลัมน์ผี "+ เพิ่มคอลัมน์" ท้ายบอร์ด — กรอกชื่อ + เลือกหมวด (สไตล์ Jira) */
+function AddColumn({
+  busy,
+  onAdd,
+}: {
+  busy: boolean;
+  onAdd: (name: string, category: StatusCategory) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<StatusCategory>("IN_PROGRESS");
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) ref.current?.focus();
+  }, [open]);
+
+  async function submit() {
+    const v = name.trim();
+    if (!v || busy) return;
+    const ok = await onAdd(v, category);
+    if (ok) {
+      setName("");
+      setCategory("IN_PROGRESS");
+      setOpen(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex h-10 w-72 shrink-0 items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm text-muted transition-colors hover:border-accent hover:text-accent"
+      >
+        + เพิ่มคอลัมน์
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex w-72 shrink-0 flex-col gap-2 rounded-lg border border-accent bg-background p-2 shadow-sm">
+      <input
+        ref={ref}
+        value={name}
+        placeholder="ชื่อคอลัมน์"
+        aria-label="ชื่อคอลัมน์ใหม่"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void submit();
+          }
+          if (e.key === "Escape") {
+            setOpen(false);
+            setName("");
+          }
+        }}
+        className="rounded-md border border-border bg-background px-2 py-1.5 text-sm outline-none focus:border-accent"
+      />
+      <label className="flex items-center justify-between gap-2 text-xs text-muted">
+        หมวด
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as StatusCategory)}
+          aria-label="หมวดสถานะ"
+          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground outline-none focus:border-accent"
+        >
+          <option value="TODO">To Do</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="DONE">Done</option>
+        </select>
+      </label>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy || !name.trim()}
+          className="rounded bg-accent px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+        >
+          {busy ? "กำลังเพิ่ม…" : "เพิ่ม"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setName("");
+          }}
+          className="text-xs text-muted hover:text-foreground"
+        >
+          ยกเลิก
+        </button>
+      </div>
     </div>
   );
 }
@@ -787,12 +1046,19 @@ export default function BoardClient({
   memberImages,
   canTransition,
   canCreateIssue,
+  canManageColumns,
   defaultTypeId,
   savedFilters,
 }: Props) {
+  const router = useRouter();
   const [columns, setColumns] = useState<BoardColumn[]>(initialColumns);
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [colBusy, setColBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   // sync จาก server เมื่อ props เปลี่ยน (เช่น สร้างงานจาก modal → router.refresh()).
   // initialColumns เปลี่ยน reference เฉพาะตอน server re-render — ไม่ชนกับ optimistic DnD ระหว่างเฟรม
@@ -878,6 +1144,60 @@ export default function BoardClient({
 
   function clearSelection() {
     setSelectedIds(new Set());
+  }
+
+  // ── จัดการคอลัมน์ (Manager+) ── server action + refresh (โครงสร้างแก้ไม่บ่อย)
+  async function runColumnAction(
+    fn: () => Promise<{ ok: true } | { error: string }>,
+  ): Promise<boolean> {
+    if (colBusy) return false;
+    setColBusy(true);
+    setError(null);
+    try {
+      const res = await fn();
+      if ("error" in res) {
+        setError(res.error);
+        return false;
+      }
+      router.refresh();
+      return true;
+    } finally {
+      setColBusy(false);
+    }
+  }
+
+  const addColumn = (name: string, category: StatusCategory) =>
+    runColumnAction(() => addColumnAction(projectKey, { name, category }));
+  const renameColumn = (id: string, name: string) =>
+    void runColumnAction(() => renameColumnAction(projectKey, id, name));
+  const moveColumn = (id: string, dir: "left" | "right") =>
+    void runColumnAction(() => moveColumnAction(projectKey, id, dir));
+
+  // ลบ = เปิด dialog ยืนยันสไตล์ในแอป (ไม่ใช้ window.confirm) แล้วค่อยยิง action
+  function deleteColumn(id: string) {
+    const col = columns.find((c) => c._id === id);
+    setPendingDelete({ id, name: col?.name ?? "คอลัมน์นี้" });
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    const ok = await runColumnAction(() =>
+      deleteColumnAction(projectKey, pendingDelete.id),
+    );
+    if (ok) setPendingDelete(null);
+  }
+
+  // สร้าง props จัดการคอลัมน์ให้หัวคอลัมน์ (undefined ถ้าไม่มีสิทธิ์)
+  function columnManage(id: string, index: number): ColumnManage | undefined {
+    if (!canManageColumns) return undefined;
+    return {
+      isFirst: index === 0,
+      isLast: index === columns.length - 1,
+      busy: colBusy,
+      onRename: (name) => renameColumn(id, name),
+      onMove: (dir) => moveColumn(id, dir),
+      onDelete: () => deleteColumn(id),
+    };
   }
 
   // ── filter state (C-filter) — กรองการ์ดฝั่ง client จากที่โหลดมาแล้ว ──
@@ -1442,7 +1762,7 @@ export default function BoardClient({
       >
         {swimlane === "none" ? (
           <div className="flex gap-4 overflow-x-auto pb-4">
-            {filteredColumns.map((col) => (
+            {filteredColumns.map((col, i) => (
               <Column
                 key={col._id}
                 column={col}
@@ -1458,23 +1778,29 @@ export default function BoardClient({
                 selectable={canCreateIssue}
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
+                manage={columnManage(col._id, i)}
               />
             ))}
+            {canManageColumns && <AddColumn busy={colBusy} onAdd={addColumn} />}
           </div>
         ) : (
           <div className="overflow-x-auto pb-4">
             {/* แถวหัวคอลัมน์ (ชื่อ + WIP รวมทั้งคอลัมน์) */}
             <div className="flex w-max gap-4">
-              {filteredColumns.map((col) => (
+              {filteredColumns.map((col, i) => (
                 <div key={col._id} className="w-72 shrink-0">
                   <ColumnHeader
                     name={col.name}
                     count={col.cards.length}
                     limit={wip[col._id]}
                     onSetLimit={(l) => setWipLimit(col._id, l)}
+                    manage={columnManage(col._id, i)}
                   />
                 </div>
               ))}
+              {canManageColumns && (
+                <AddColumn busy={colBusy} onAdd={addColumn} />
+              )}
             </div>
 
             {/* แต่ละแถว swimlane */}
@@ -1560,6 +1886,49 @@ export default function BoardClient({
       </DndContext>
 
       {showHelp && <KeyboardHelp onClose={() => setShowHelp(false)} />}
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ยืนยันการลบคอลัมน์"
+          onClick={() => !colBusy && setPendingDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-border bg-background p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-sm font-semibold">ลบคอลัมน์</h2>
+            <p className="mt-2 text-sm text-muted">
+              ต้องการลบคอลัมน์{" "}
+              <span className="font-medium text-foreground">
+                “{pendingDelete.name}”
+              </span>{" "}
+              ใช่ไหม? สถานะนี้จะถูกลบออกจาก workflow ด้วย
+              (คอลัมน์ที่มีการ์ดอยู่จะลบไม่ได้)
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={colBusy}
+                onClick={() => setPendingDelete(null)}
+                className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={colBusy}
+                onClick={() => void confirmDelete()}
+                className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+              >
+                {colBusy ? "กำลังลบ…" : "ลบคอลัมน์"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
