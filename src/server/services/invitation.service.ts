@@ -63,7 +63,15 @@ export async function inviteToProject(
     );
     if (already) throw errors.conflict("ผู้ใช้นี้เป็นสมาชิกอยู่แล้ว");
 
-    await addMemberIfAbsent(project._id, user._id.toString(), role);
+    // addMemberIfAbsent เป็น atomic — ถ้ามีคน add แข่งกันเข้ามาระหว่าง pre-check
+    // กับตรงนี้พอดี ผลลัพธ์จริงคือ "ไม่ได้ push" (false) ต้องเช็คไม่งั้นจะสร้าง
+    // Invitation แบบ accepted พร้อม role ที่ขอไว้ทั้งที่ role จริงเป็นของคนอื่น
+    const added = await addMemberIfAbsent(
+      project._id,
+      user._id.toString(),
+      role,
+    );
+    if (!added) throw errors.conflict("ผู้ใช้นี้เป็นสมาชิกอยู่แล้ว");
     await Invitation.create({
       email: normEmail,
       projectId: project._id,
@@ -166,36 +174,72 @@ export async function acceptInvitation(
   userId: string,
   userEmail: string,
 ): Promise<{ projectKey: string }> {
+  // กัน token ว่าง/undefined หลุดมาจาก route param แล้วดันไปแมตช์เอกสารโดยบังเอิญ
+  if (!token) throw errors.notFound("ไม่พบคำเชิญนี้");
+
   await connectDB();
   const inv = await Invitation.findOne({ token });
   if (!inv || inv.status === "revoked") {
     throw errors.notFound("ไม่พบคำเชิญนี้");
   }
-  // กันยอมรับซ้ำ: คำเชิญนี้ถูก accept ไปแล้ว (double-click / claim ตอน sign-in ไปก่อนแล้ว)
-  if (inv.status === "accepted") {
-    throw errors.conflict("คำเชิญนี้ถูกใช้ไปแล้ว");
-  }
-  // ถึงตรงนี้ status ต้องเป็น "pending" — เช็คว่ายัง claim ได้ผ่าน helper กลาง (ไม่ inline expiry เอง)
-  if (!isInvitationClaimable(inv.status, inv.expiresAt, new Date())) {
-    throw errors.unprocessable("คำเชิญนี้หมดอายุแล้ว");
-  }
+  // เช็คอีเมลผูกก่อนเสมอ — เป็น security core ของฟังก์ชันนี้ ต้องผ่านไม่ว่า
+  // คำเชิญจะอยู่สถานะไหน (รวมถึงกรณี accepted ด้านล่างที่ต้องรู้ตัวตนผู้เรียกก่อนตัดสิน)
   if (normalizeEmail(userEmail) !== inv.email) {
     throw errors.forbidden("คำเชิญนี้สำหรับอีเมลอื่น");
   }
+  // เช็คหมดอายุเฉพาะตอนยัง pending ผ่าน helper กลาง (ไม่ inline expiry เอง) —
+  // ถ้า accepted ไปแล้วให้ไปตัดสินที่ branch ด้านล่างแทน (isInvitationClaimable
+  // จะ false เสมอเมื่อ status ไม่ใช่ pending อยู่แล้ว จึงต้อง guard ด้วย status)
+  if (
+    inv.status === "pending" &&
+    !isInvitationClaimable(inv.status, inv.expiresAt, new Date())
+  ) {
+    throw errors.unprocessable("คำเชิญนี้หมดอายุแล้ว");
+  }
 
-  // เช็คโปรเจกต์มีอยู่จริงก่อน mutate สถานะคำเชิญ กันปล่อยคำเชิญค้างเป็น accepted
-  // ทั้งที่โปรเจกต์ถูกลบไปแล้วและไม่มีการเพิ่มสมาชิกจริง
-  const project = await Project.findById(inv.projectId)
+  // เช็คโปรเจกต์มีอยู่จริงและยังไม่ถูก soft-delete ก่อน mutate สถานะคำเชิญ กันปล่อย
+  // คำเชิญค้างเป็น accepted ทั้งที่โปรเจกต์ถูกลบไปแล้วและไม่มีการเพิ่มสมาชิกจริง
+  const project = await Project.findOne({ _id: inv.projectId, deletedAt: null })
     .select("key")
     .lean<{ key: string }>();
   if (!project) throw errors.notFound("ไม่พบโปรเจกต์");
 
-  await addMemberIfAbsent(inv.projectId, userId, inv.role);
-  inv.status = "accepted";
-  inv.acceptedBy = new Types.ObjectId(userId);
-  inv.acceptedAt = new Date();
-  await inv.save();
+  if (inv.status === "accepted") {
+    // journey หลัก: ผู้ใช้เพิ่งสมัคร/ล็อกอิน → NextAuth signIn event เรียก
+    // claimPendingInvitations ไปก่อนแล้ว (mark accepted + เพิ่ม member ให้แล้ว)
+    // แล้วหน้า /invite/[token] ถึงเรียก acceptInvitation ตามหลัง — ถ้าเป็นคนเดียวกัน
+    // ต้องถือว่าสำเร็จ ไม่ใช่ 409 ถ้าเป็นคนละคน (คนละ acceptedBy) ถึงจะถือว่าชนกันจริง
+    if (inv.acceptedBy?.toString() === userId) {
+      return { projectKey: project.key };
+    }
+    throw errors.conflict("คำเชิญนี้ถูกใช้ไปแล้ว");
+  }
 
+  // transition แบบ atomic (conditional update) กัน double-click / race กับ
+  // claimPendingInvitations ที่แข่งกันอ่าน status:"pending" พร้อมกันแล้วเขียนทับกัน
+  const updated = await Invitation.findOneAndUpdate(
+    { _id: inv._id, status: "pending" },
+    {
+      $set: {
+        status: "accepted",
+        acceptedBy: new Types.ObjectId(userId),
+        acceptedAt: new Date(),
+      },
+    },
+    { new: true },
+  );
+
+  if (!updated) {
+    // แพ้ race — มีคนอื่น (หรือ claim ตอน sign-in) transition ไปก่อนแล้ว
+    const fresh = await Invitation.findById(inv._id).lean<IInvitation>();
+    if (fresh?.acceptedBy?.toString() === userId) {
+      await addMemberIfAbsent(inv.projectId, userId, inv.role);
+      return { projectKey: project.key };
+    }
+    throw errors.conflict("คำเชิญนี้ถูกใช้ไปแล้ว");
+  }
+
+  await addMemberIfAbsent(inv.projectId, userId, inv.role);
   return { projectKey: project.key };
 }
 
@@ -203,11 +247,15 @@ export async function acceptInvitation(
 export async function getInvitationLanding(
   token: string,
 ): Promise<InvitationLanding | null> {
+  if (!token) return null;
+
   await connectDB();
   const inv = await Invitation.findOne({ token }).lean<IInvitation>();
   if (!inv) return null;
 
-  const project = await Project.findById(inv.projectId)
+  // กันโปรเจกต์ที่ถูก soft-delete แล้ว — ถือเป็น landing ใช้ไม่ได้เหมือน state
+  // "invalid" (หน้า /invite/[token] ปฏิบัติ null เหมือนกับ state "invalid" อยู่แล้ว)
+  const project = await Project.findOne({ _id: inv.projectId, deletedAt: null })
     .select("key name")
     .lean<{ key: string; name: string }>();
   if (!project) return null;
@@ -240,34 +288,61 @@ export async function claimPendingInvitations(
   userId: string,
   email: string,
 ): Promise<number> {
+  // ตรวจ userId ให้เป็น ObjectId ที่ใช้ได้ก่อน — ถ้า malformed หลุดเข้ามาจาก
+  // NextAuth session ให้ log แล้วคืน 0 ทันที ไม่ต้องวนลูปพยายามซ้ำต่ออีเมล
+  let actorObjectId: Types.ObjectId;
+  try {
+    actorObjectId = new Types.ObjectId(userId);
+  } catch (err) {
+    console.error("[claimPendingInvitations] userId ไม่ถูกต้อง", userId, err);
+    return 0;
+  }
+
+  // เฉพาะช่วง connect/query เท่านั้นที่ครอบ try กว้าง (ต้อง non-throwing เสมอ
+  // เพราะรันใน NextAuth events.signIn ห้ามบล็อกการล็อกอินจริง) ส่วน error ต่อ
+  // รายการคำเชิญให้ inner catch ในลูปด้านล่างจัดการแยกกันไป ไม่ปนกับที่นี่
+  let invites: Awaited<ReturnType<typeof Invitation.find>>;
   try {
     await connectDB();
-    const invites = await Invitation.find({
+    invites = await Invitation.find({
       email: normalizeEmail(email),
       status: "pending",
       expiresAt: { $gt: new Date() },
     });
-
-    let claimed = 0;
-    for (const inv of invites) {
-      try {
-        await addMemberIfAbsent(inv.projectId, userId, inv.role);
-        inv.status = "accepted";
-        inv.acceptedBy = new Types.ObjectId(userId);
-        inv.acceptedAt = new Date();
-        await inv.save();
-        claimed++;
-      } catch (err) {
-        console.error(
-          "[claimPendingInvitations] claim คำเชิญล้มเหลว",
-          inv._id.toString(),
-          err,
-        );
-      }
-    }
-    return claimed;
   } catch (err) {
-    console.error("[claimPendingInvitations] เกิดข้อผิดพลาดไม่คาดคิด", err);
+    console.error(
+      "[claimPendingInvitations] เชื่อมต่อ/ค้นหาคำเชิญล้มเหลว",
+      err,
+    );
     return 0;
   }
+
+  let claimed = 0;
+  for (const inv of invites) {
+    try {
+      // ข้ามคำเชิญของโปรเจกต์ที่ถูก soft-delete ไปแล้ว — ไม่เพิ่มสมาชิกเข้า
+      // โปรเจกต์ที่ไม่มีจริง และไม่ throw ออกไปบล็อก sign-in
+      const project = await Project.findOne({
+        _id: inv.projectId,
+        deletedAt: null,
+      })
+        .select("_id")
+        .lean<{ _id: Types.ObjectId }>();
+      if (!project) continue;
+
+      await addMemberIfAbsent(inv.projectId, userId, inv.role);
+      inv.status = "accepted";
+      inv.acceptedBy = actorObjectId;
+      inv.acceptedAt = new Date();
+      await inv.save();
+      claimed++;
+    } catch (err) {
+      console.error(
+        "[claimPendingInvitations] claim คำเชิญล้มเหลว",
+        inv._id.toString(),
+        err,
+      );
+    }
+  }
+  return claimed;
 }
