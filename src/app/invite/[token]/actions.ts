@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 import { auth } from "@/server/auth/auth";
 import { acceptInvitation } from "@/server/services/invitation.service";
@@ -26,5 +27,11 @@ export async function acceptInvitationAction(
     console.error("[acceptInvitationAction]", err);
     return { error: "เกิดข้อผิดพลาด กรุณาลองใหม่" };
   }
+  // sidebar/รายการโปรเจกต์อ่านจาก (app)/layout.tsx — ต้อง revalidate ทั้ง layout
+  // (ตามแบบเดียวกับ updateProfileAction) ไม่งั้นโปรเจกต์ที่เพิ่งเข้าร่วมจะไม่โผล่
+  // จนกว่าจะ navigate ครั้งถัดไป — ต้องอยู่นอก try/catch เสมอ: redirect() ด้านล่าง
+  // throw NEXT_REDIRECT เป็นสัญญาณควบคุม flow ไม่ใช่ error จริง ถ้าอยู่ใน try/catch
+  // จะโดน catch ทับจนการ navigate พัง
+  revalidatePath("/", "layout");
   redirect(`/projects/${projectKey}/board`);
 }
