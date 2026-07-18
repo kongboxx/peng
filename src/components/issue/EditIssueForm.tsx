@@ -9,13 +9,13 @@ import { RichTextEditor } from "@/components/editor/RichTextEditor";
 import { RichText } from "@/components/editor/RichText";
 import { WatchersPanel } from "./WatchersPanel";
 import { CustomFieldInputs } from "./CustomFieldInputs";
-import type { PickerOption, CustomFieldView } from "./types";
+import type { PickerOption, CustomFieldView, IssueTypeOption } from "./types";
 
 const initialState: FormState = {};
 const FORM_ID = "issue-edit";
 
 const fieldClass =
-  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent disabled:opacity-60";
+  "w-full border-2 border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent disabled:opacity-60";
 
 function PanelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -32,6 +32,8 @@ export function EditIssueForm({
   projectKey,
   issueKey,
   version,
+  typeId,
+  issueTypes,
   summary,
   description,
   priority,
@@ -52,6 +54,8 @@ export function EditIssueForm({
   projectKey: string;
   issueKey: string;
   version: number;
+  typeId: string;
+  issueTypes: IssueTypeOption[];
   summary: string;
   description?: string;
   priority: string;
@@ -86,7 +90,7 @@ export function EditIssueForm({
             maxLength={255}
             disabled={!canEdit}
             aria-label="หัวข้องาน"
-            className="-mx-2 rounded-md border border-transparent px-2 py-1 text-2xl font-semibold outline-none transition-colors hover:border-border focus:border-accent disabled:cursor-default"
+            className="-mx-2 border-2 border-transparent px-2 py-1 text-2xl font-bold outline-none transition-colors hover:border-border focus:border-accent disabled:cursor-default"
           />
           {state.fieldErrors?.summary && (
             <span className="text-xs text-red-600">
@@ -120,7 +124,7 @@ export function EditIssueForm({
           id={FORM_ID}
           action={formAction}
           noValidate
-          className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4"
+          className="block-edge flex flex-col gap-4 border-[3px] border-border-strong bg-surface p-4"
         >
           {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
           <input type="hidden" name="version" value={version} />
@@ -132,11 +136,31 @@ export function EditIssueForm({
           {state.error && (
             <p
               role="alert"
-              className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+              className="border-2 border-fire bg-fire-soft px-3 py-2 text-sm font-semibold text-fire"
             >
               {state.error}
             </p>
           )}
+
+          <PanelRow label="ประเภทงาน">
+            <select
+              name="typeId"
+              defaultValue={typeId}
+              disabled={!canEdit}
+              className={fieldClass}
+            >
+              {issueTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.icon} {t.name}
+                </option>
+              ))}
+            </select>
+            {state.fieldErrors?.typeId && (
+              <span className="text-xs text-red-600">
+                {state.fieldErrors.typeId}
+              </span>
+            )}
+          </PanelRow>
 
           <PanelRow label="ผู้รับผิดชอบ">
             <select
@@ -221,7 +245,7 @@ export function EditIssueForm({
             <button
               type="submit"
               disabled={pending}
-              className="mt-1 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+              className="btn-block mt-1 border-2 border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {pending ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
             </button>

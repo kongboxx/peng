@@ -17,9 +17,7 @@ interface NormalizedError {
 }
 
 /** ตรวจ Mongoose error แบบ duck-typing (เลี่ยง import mongoose ในไฟล์ route) */
-function asMongoLikeError(
-  err: unknown,
-): {
+function asMongoLikeError(err: unknown): {
   name?: string;
   code?: number;
   keyPattern?: Record<string, unknown>;

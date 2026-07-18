@@ -14,7 +14,7 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { LandingEffects } from "@/components/landing/LandingEffects";
-import { GrassBand } from "@/components/landing/scenery";
+import { PixelScene } from "@/components/landing/PixelScene";
 import { PengLogo } from "@/components/brand/Brand";
 
 export const metadata = {
@@ -146,9 +146,14 @@ export default async function Home({ searchParams }: Props) {
 
       <main className="flex flex-1 flex-col">
         {/* ---------- ฮีโร่ ---------- */}
-        <section className="sky-gradient scanlines relative overflow-hidden">
+        <section className="hero-sky scanlines relative overflow-hidden border-b-[3px] border-border-strong">
+          {/* แถบสีรุ้งพาดบนสุดของฉาก — ประกาศโทนเกม 8-bit ตั้งแต่บรรทัดแรก */}
+          <span
+            aria-hidden
+            className="pixel-rainbow absolute inset-x-0 top-0 h-2"
+          />
           <div
-            className={`${CONTAINER} grid items-center gap-14 px-6 pt-20 pb-28 sm:px-8 sm:pt-28 sm:pb-36 lg:grid-cols-[1fr_1fr]`}
+            className={`${CONTAINER} grid items-center gap-14 px-6 pt-20 pb-24 sm:px-8 sm:pt-28 sm:pb-32 lg:grid-cols-[1fr_1fr]`}
           >
             {/* ครึ่งบนของหน้าใช้ rise-in ไม่ใช่ reveal — reveal เริ่มที่ opacity 0
                 แล้วรอ IntersectionObserver ทำให้หน้าแรกว่างเปล่าจนกว่า JS จะโหลดเสร็จ */}
@@ -190,57 +195,12 @@ export default async function Home({ searchParams }: Props) {
               </div>
             </div>
 
-            {/* ตัวอย่างบอร์ด — บอกว่าแอปหน้าตายังไงดีกว่าใส่ภาพประกอบ */}
+            {/* ฉาก 3D — ลูกบาศก์สีสดหมุนช้า ๆ เป็นตัวแทน "งานหลายชิ้นในระบบเดียว"
+                ซ่อนบนจอเล็กเพราะกิน GPU โดยที่พื้นที่ไม่พอให้เห็นอยู่ดี */}
             <div className="rise-in hidden lg:block">
-              <div className="block-edge overflow-hidden border-[3px] border-border-strong bg-surface">
-                <div className="flex items-center gap-2 border-b-[3px] border-border-strong bg-surface-hover px-4 py-3">
-                  <span className="h-2.5 w-2.5 bg-fire" />
-                  <span className="h-2.5 w-2.5 bg-coin" />
-                  <span className="h-2.5 w-2.5 bg-pipe" />
-                  <span className="ml-2 font-pixel text-xs text-muted">
-                    PENG / บอร์ด
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-3 p-4">
-                  {[
-                    { name: "ต้องทำ", n: 3, tone: "var(--muted)" },
-                    { name: "กำลังทำ", n: 2, tone: "var(--accent)" },
-                    { name: "เสร็จ", n: 3, tone: "var(--pipe)" },
-                  ].map((col) => (
-                    <div key={col.name} className="flex flex-col gap-2">
-                      <p
-                        className="pixel-label border-2 px-1.5 py-1 text-center"
-                        style={{
-                          color: col.tone,
-                          borderColor: col.tone,
-                          background: `color-mix(in srgb, ${col.tone} 14%, transparent)`,
-                        }}
-                      >
-                        {col.name}
-                      </p>
-                      {Array.from({ length: col.n }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="flex flex-col gap-2 border-2 border-border bg-background p-2.5"
-                          style={{ borderLeft: `5px solid ${col.tone}` }}
-                        >
-                          <span className="block h-1.5 w-4/5 bg-foreground/25" />
-                          <span className="block h-1.5 w-3/5 bg-foreground/12" />
-                          <span
-                            className="block h-2 w-6"
-                            style={{ background: col.tone }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <PixelScene className="h-[26rem] w-full" />
             </div>
           </div>
-
-          {/* แถบหญ้าปิดท้ายฮีโร่ */}
-          <GrassBand className="absolute right-0 bottom-0 left-0 h-10 sm:h-14" />
         </section>
 
         {/* ---------- แนะนำ ---------- */}
@@ -260,7 +220,7 @@ export default async function Home({ searchParams }: Props) {
         {/* ---------- ความสามารถ ---------- */}
         <section
           id="features"
-          className={`${SECTION} scroll-mt-16 border-y border-border bg-surface`}
+          className={`${SECTION} scroll-mt-16 border-y-[3px] border-border-strong bg-surface`}
         >
           <div className={CONTAINER}>
             <div className="reveal mb-14 max-w-2xl">
@@ -292,7 +252,10 @@ export default async function Home({ searchParams }: Props) {
         </section>
 
         {/* ---------- วิธีใช้ ---------- */}
-        <section id="flow" className={`${SECTION} scroll-mt-16`}>
+        <section
+          id="flow"
+          className={`${SECTION} pixel-checker scroll-mt-16 border-b-[3px] border-border-strong`}
+        >
           <div className={CONTAINER}>
             <div className="reveal mb-14 max-w-2xl">
               <h2 className="text-3xl font-semibold sm:text-4xl">

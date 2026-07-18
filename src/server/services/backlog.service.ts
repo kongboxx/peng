@@ -10,8 +10,9 @@ import {
 } from "@/server/models";
 import { errors } from "@/server/errors/AppError";
 import { requirePermission, type ProjectRole } from "@/server/auth/rbac";
-import { getProjectForUser } from "./project.service";
+import { getProjectForUser, getMemberOptions } from "./project.service";
 import { rankBetween } from "./rank.service";
+import { ISSUE_LEVEL } from "@/lib/constants";
 
 export interface BacklogCard {
   _id: string;
@@ -43,6 +44,13 @@ export interface BacklogView {
   projectKey: string;
   role: ProjectRole;
   typeIcons: Record<string, string>;
+  /** id → ชื่อสถานะ — ให้ client ตั้งชื่อสถานะของการ์ดที่เพิ่งสร้างได้เอง
+      โดยไม่ต้อง refresh ทั้งหน้า */
+  statusNames: Record<string, string>;
+  /** ชนิดงาน + สมาชิก — สำหรับฟอร์มสร้างงานเร็วในหน้า backlog */
+  issueTypes: { id: string; name: string; icon?: string }[];
+  members: { id: string; label: string }[];
+  defaultTypeId: string;
   sprints: SprintGroup[];
   backlog: BacklogCard[];
   backlogPoints: number;
@@ -88,6 +96,13 @@ export async function getBacklogView(
     typeIcons[t._id.toString()] = t.icon ?? "•";
   }
 
+  const issueTypes = project.issueTypes.map((t) => ({
+    id: t._id.toString(),
+    name: t.name,
+    icon: t.icon,
+  }));
+  const members = await getMemberOptions(project);
+
   const [issues, sprints, sprintTotal] = await Promise.all([
     Issue.find({ projectId: project._id, deletedAt: null }).lean<IIssue[]>(),
     Sprint.find({ projectId: project._id, state: { $ne: "CLOSED" } })
@@ -127,6 +142,16 @@ export async function getBacklogView(
     projectKey: project.key,
     role,
     typeIcons,
+    statusNames: Object.fromEntries(statusName),
+    issueTypes,
+    members,
+    // ตัวแรกระดับ STANDARD (Story/Task) ไม่ใช่ตัวแรกสุดซึ่งมักเป็น Epic —
+    // ใช้กติกาเดียวกับหน้าบอร์ด ไม่งั้น quick-add สองหน้าตั้งค่าเริ่มต้นคนละอย่าง
+    defaultTypeId:
+      (
+        project.issueTypes.find((t) => t.level === ISSUE_LEVEL.STANDARD) ??
+        project.issueTypes[0]
+      )?._id.toString() ?? "",
     sprints: sprintGroups,
     backlog,
     backlogPoints: sumPoints(backlog),

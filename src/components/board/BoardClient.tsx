@@ -28,6 +28,12 @@ import type { BoardSprintInfo } from "@/server/services/board.service";
 import { SavedFilters } from "./SavedFilters";
 import { BulkActionBar, type BulkChanges } from "./BulkActionBar";
 import { Avatar } from "@/components/ui/Avatar";
+import {
+  QuickCreate,
+  type QuickCreateValues,
+} from "@/components/issue/QuickCreate";
+import type { IssueTypeOption, PickerOption } from "@/components/issue/types";
+import { paletteTone } from "@/lib/project-tone";
 import { type StatusCategory } from "@/lib/constants";
 import {
   addColumnAction,
@@ -323,8 +329,17 @@ function CardBody({
     onClick: (e: React.MouseEvent) => e.stopPropagation(),
   };
 
+  // สีประจำชนิดงาน — แถบทึบซ้ายการ์ด ทำให้กวาดตาแยก Bug/Task/Story ออกจากกัน
+  // ได้โดยไม่ต้องอ่านไอคอนทีละใบ
+  const typeTone = paletteTone(card.typeId);
+
   return (
     <>
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 w-1.5"
+        style={{ background: typeTone }}
+      />
       {selectable && (
         <input
           type="checkbox"
@@ -439,9 +454,12 @@ function CardBody({
   );
 }
 
+/* การ์ดเคยเป็น bg-background = สีเดียวกับพื้นคอลัมน์ จึงจมหายไปกับพื้นหลัง
+   ตอนนี้พื้นครีม + ขอบหมึกหนา + เงาทึบเยื้อง ทำให้การ์ดลอยขึ้นมาเป็นชิ้น ๆ
+   ส่วนสีประจำชนิดงานอยู่ที่แถบซ้าย (ดูใน CardBody) */
 const cardShellClass = (selected: boolean, draggable: boolean) =>
-  `group relative flex flex-col gap-2 rounded-xl border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
-    selected ? "border-accent ring-1 ring-accent" : "border-border"
+  `card-3d group relative flex flex-col gap-2 border-[3px] bg-surface p-3 pl-3.5 ${
+    selected ? "border-accent" : "border-border-strong"
   } ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`;
 
 /** คลิกการ์ด = เปิดรายละเอียด, กดค้างแล้วลาก = ลาก (สไตล์ Jira).
@@ -545,102 +563,6 @@ function DraggableCard(props: CardVisualProps & { draggable: boolean }) {
   );
 }
 
-function QuickAdd({
-  onCreate,
-  openSignal,
-}: {
-  onCreate: (summary: string) => Promise<boolean>;
-  openSignal?: number;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (open) ref.current?.focus();
-  }, [open]);
-
-  // เปิดจากแป้นพิมพ์ลัด (c) — openSignal เพิ่มค่าทุกครั้งที่กด, ค่าเริ่ม 0 ไม่เปิดเอง
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (openSignal) setOpen(true);
-  }, [openSignal]);
-
-  async function submit() {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    const ok = await onCreate(text);
-    setBusy(false);
-    if (ok) {
-      setDraft("");
-      ref.current?.focus();
-    }
-  }
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded-md px-2 py-1.5 text-left text-xs text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-      >
-        + เพิ่มการ์ด
-      </button>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-1 rounded-lg border border-accent bg-background p-2 shadow-sm">
-      <textarea
-        ref={ref}
-        rows={2}
-        value={draft}
-        disabled={busy}
-        placeholder="พิมพ์หัวข้องาน แล้วกด Enter"
-        className="resize-none rounded-sm bg-transparent text-sm outline-none"
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            void submit();
-          }
-          if (e.key === "Escape") {
-            setOpen(false);
-            setDraft("");
-          }
-        }}
-        onBlur={() => {
-          if (!draft.trim()) setOpen(false);
-        }}
-      />
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={busy || !draft.trim()}
-          className="rounded bg-accent px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
-        >
-          {busy ? "กำลังสร้าง…" : "สร้าง"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setDraft("");
-          }}
-          className="text-xs text-muted hover:text-foreground"
-        >
-          ยกเลิก
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** badge นับการ์ด + ตั้งค่า WIP limit (คลิกเพื่อกำหนด/ล้าง) สไตล์ Jira.
- *  canEdit=false → แสดงอย่างเดียว (คงสีแดงเตือน แต่กดตั้งค่าไม่ได้) */
 function WipBadge({
   count,
   limit,
@@ -1070,6 +992,9 @@ function Column({
   canCreateIssue,
   projectKey,
   onCreate,
+  issueTypes,
+  memberOptions,
+  defaultTypeId,
   selectable,
   selectedIds,
   onToggleSelect,
@@ -1086,7 +1011,13 @@ function Column({
   canTransition: boolean;
   canCreateIssue: boolean;
   projectKey: string;
-  onCreate: (column: BoardColumn, summary: string) => Promise<boolean>;
+  onCreate: (
+    column: BoardColumn,
+    values: QuickCreateValues,
+  ) => Promise<boolean>;
+  issueTypes: IssueTypeOption[];
+  memberOptions: PickerOption[];
+  defaultTypeId: string;
   selectable: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
@@ -1122,8 +1053,11 @@ function Column({
         onRenameCard={onRenameCard}
         quickAdd={
           canCreateIssue ? (
-            <QuickAdd
-              onCreate={(summary) => onCreate(column, summary)}
+            <QuickCreate
+              issueTypes={issueTypes}
+              members={memberOptions}
+              defaultTypeId={defaultTypeId}
+              onCreate={(values) => onCreate(column, values)}
               openSignal={openQuickAddSignal}
             />
           ) : undefined
@@ -1378,6 +1312,22 @@ export default function BoardClient({
         .map(([id, name]) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [memberNames],
+  );
+
+  // ตัวเลือกสำหรับฟอร์มสร้างงานเร็ว — ประกอบจาก typeNames/typeIcons ที่หน้าส่งมา
+  // อยู่แล้ว จึงไม่ต้องเพิ่ม prop ใหม่จากฝั่ง server
+  const issueTypeOptions = useMemo<IssueTypeOption[]>(
+    () =>
+      Object.entries(typeNames).map(([id, name]) => ({
+        id,
+        name,
+        icon: typeIcons[id],
+      })),
+    [typeNames, typeIcons],
+  );
+  const memberOptions = useMemo<PickerOption[]>(
+    () => members.map((m) => ({ id: m.id, label: m.name })),
+    [members],
   );
 
   function toggleSelect(id: string) {
@@ -1726,9 +1676,10 @@ export default function BoardClient({
   // quick-add: สร้าง issue → ถ้าคอลัมน์ไม่ใช่สถานะเริ่มต้น ก็ transition ไปสถานะคอลัมน์นั้น
   async function createInColumn(
     column: BoardColumn,
-    summary: string,
+    values: QuickCreateValues,
   ): Promise<boolean> {
-    if (!defaultTypeId) {
+    const typeId = values.typeId || defaultTypeId;
+    if (!typeId) {
       setError("โปรเจกต์นี้ยังไม่มีชนิดงาน");
       return false;
     }
@@ -1737,7 +1688,14 @@ export default function BoardClient({
       const res = await fetch("/api/issues", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectKey, typeId: defaultTypeId, summary }),
+        body: JSON.stringify({
+          projectKey,
+          typeId,
+          summary: values.summary,
+          // ทางลัดที่ไม่ได้เลือก ไม่ส่งไปเลย ให้ server ใช้ค่าเริ่มต้นของมันเอง
+          ...(values.assigneeId ? { assigneeId: values.assigneeId } : {}),
+          ...(values.dueDate ? { dueDate: values.dueDate } : {}),
+        }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -2284,6 +2242,9 @@ export default function BoardClient({
                     canCreateIssue={canCreateIssue}
                     projectKey={projectKey}
                     onCreate={createInColumn}
+                    issueTypes={issueTypeOptions}
+                    memberOptions={memberOptions}
+                    defaultTypeId={defaultTypeId}
                     selectable={canCreateIssue}
                     selectedIds={selectedIds}
                     onToggleSelect={toggleSelect}

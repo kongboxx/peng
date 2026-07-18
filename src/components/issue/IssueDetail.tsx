@@ -7,7 +7,7 @@ import {
   getMemberDirectory,
 } from "@/server/services/project.service";
 import { getIssueForUser } from "@/server/services/issue.service";
-import { listSubtasks } from "@/server/services/subtask.service";
+import { listSubtasks, getParentRef } from "@/server/services/subtask.service";
 import { listLinksForIssue } from "@/server/services/issue-link.service";
 import { listCommentsForIssue } from "@/server/services/comment.service";
 import { listActivityViewForIssue } from "@/server/services/activity.service";
@@ -80,6 +80,14 @@ export async function IssueDetail({
   const subtasks = canHaveSubtasks
     ? await listSubtasks(issue._id, project)
     : [];
+  // งานหลักของงานนี้ (ถ้าเป็นงานย่อย/งานใต้ Epic) — ให้เห็นความเชื่อมโยงขาขึ้นด้วย
+  const parent = await getParentRef(issue.parentId, project);
+
+  const issueTypeOptions = project.issueTypes.map((t) => ({
+    id: t._id.toString(),
+    name: t.name,
+    icon: t.icon,
+  }));
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -100,10 +108,30 @@ export async function IssueDetail({
         </span>
       </div>
 
+      {/* แถบงานหลัก — งานย่อยต้องบอกได้ว่าตัวเองห้อยอยู่ใต้ใคร ไม่งั้นเปิดจาก
+          ลิงก์ตรง ๆ แล้วมองไม่ออกเลยว่าเชื่อมกับอะไร */}
+      {parent && (
+        <Link
+          href={`/projects/${project.key}/issues/${parent.key}`}
+          className="flex items-center gap-2 border-l-[6px] border-accent bg-accent-soft px-3 py-2 text-sm transition-colors hover:bg-surface-hover"
+        >
+          <span className="shrink-0 text-xs font-semibold text-muted">
+            งานหลัก
+          </span>
+          <span className="shrink-0">{parent.typeIcon}</span>
+          <span className="shrink-0 font-pixel text-xs text-muted">
+            {parent.key}
+          </span>
+          <span className="min-w-0 flex-1 truncate">{parent.summary}</span>
+        </Link>
+      )}
+
       <EditIssueForm
         projectKey={project.key}
         issueKey={issue.key}
         version={issue.version}
+        typeId={issue.typeId.toString()}
+        issueTypes={issueTypeOptions}
         summary={issue.summary}
         description={issue.description}
         priority={issue.priority}

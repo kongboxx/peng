@@ -47,7 +47,12 @@ export default async function BacklogPage({ params }: Props) {
         sprints={view.sprints}
         backlog={view.backlog}
         typeIcons={view.typeIcons}
+        statusNames={view.statusNames}
+        issueTypes={view.issueTypes}
+        members={view.members}
+        defaultTypeId={view.defaultTypeId}
         canRank={canRank}
+        canCreateIssue={can(view.role, "issue:write")}
         canManageSprint={canManageSprint}
         nextSprintName={view.nextSprintName}
       />

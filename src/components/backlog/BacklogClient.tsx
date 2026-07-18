@@ -19,6 +19,12 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import { Modal } from "@/components/ui/Modal";
+import {
+  QuickCreate,
+  type QuickCreateValues,
+} from "@/components/issue/QuickCreate";
+import type { IssueTypeOption, PickerOption } from "@/components/issue/types";
+import { paletteTone } from "@/lib/project-tone";
 
 export interface BacklogCard {
   _id: string;
@@ -51,7 +57,12 @@ interface Props {
   sprints: SprintGroup[];
   backlog: BacklogCard[];
   typeIcons: Record<string, string>;
+  statusNames: Record<string, string>;
+  issueTypes: IssueTypeOption[];
+  members: PickerOption[];
+  defaultTypeId: string;
   canRank: boolean;
+  canCreateIssue: boolean;
   canManageSprint: boolean;
   nextSprintName: string;
 }
@@ -64,7 +75,7 @@ function toDateInput(iso: string | null): string {
 }
 
 const field =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm outline-none focus:border-foreground/40";
+  "w-full border-2 border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent";
 const label = "flex flex-col gap-1 text-xs font-medium text-foreground/70";
 
 /**
@@ -121,7 +132,7 @@ function SprintFormModal({
         {error && (
           <p
             role="alert"
-            className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+            className="border-2 border-fire bg-fire-soft px-3 py-2 text-sm font-semibold text-fire"
           >
             {error}
           </p>
@@ -180,7 +191,7 @@ function SprintFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-foreground/20 px-3 py-1.5 text-sm hover:bg-foreground/5"
+            className="btn-block border-2 border-border-strong bg-surface px-3 py-1.5 text-sm font-bold hover:bg-surface-hover"
           >
             ยกเลิก
           </button>
@@ -188,7 +199,7 @@ function SprintFormModal({
             type="submit"
             disabled={busy || dateOrderBad}
             aria-busy={busy}
-            className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background disabled:opacity-50"
+            className="btn-block border-2 border-border-strong bg-accent px-3 py-1.5 text-sm font-bold text-white hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? "กำลังบันทึก…" : mode === "create" ? "สร้าง" : "บันทึก"}
           </button>
@@ -340,11 +351,17 @@ function Row({
         if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
         router.push(`/projects/${projectKey}/issues/${card.key}`);
       }}
-      className={`group flex items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2.5 text-sm shadow-sm transition-shadow hover:shadow-md ${
+      className={`card-3d group relative flex items-center gap-2.5 border-[3px] border-border-strong bg-surface px-3 py-2.5 pl-4 text-sm ${
         canRank ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
       } ${isDragging ? "opacity-40" : ""}`}
       {...(canRank ? { ...listeners, ...attributes } : {})}
     >
+      {/* แถบสีประจำชนิดงาน — ตัวเดียวกับการ์ดบนบอร์ด ให้สองหน้าอ่านเหมือนกัน */}
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 w-1.5"
+        style={{ background: paletteTone(card.typeId) }}
+      />
       {canRank && (
         <span className="shrink-0 text-border transition-colors group-hover:text-muted">
           <GripIcon />
@@ -398,13 +415,15 @@ function Container({
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-14 flex-col gap-2 rounded-2xl border p-2.5 transition-colors ${
-        isOver ? "border-accent bg-accent-soft" : "border-border bg-surface"
+      className={`flex min-h-14 flex-col gap-2 border-[3px] p-2.5 transition-colors ${
+        isOver
+          ? "border-accent bg-accent-soft"
+          : "border-border bg-background/60"
       }`}
     >
       {children}
       {empty && (
-        <p className="rounded-xl border border-dashed border-border px-1 py-5 text-center text-xs text-muted">
+        <p className="border-2 border-dashed border-border px-1 py-5 text-center text-xs text-muted">
           ลากงานมาวางที่นี่
         </p>
       )}
@@ -417,7 +436,12 @@ export default function BacklogClient({
   sprints: initialSprints,
   backlog: initialBacklog,
   typeIcons,
+  statusNames,
+  issueTypes,
+  members,
+  defaultTypeId,
   canRank,
+  canCreateIssue,
   canManageSprint,
   nextSprintName,
 }: Props) {
@@ -548,6 +572,87 @@ export default function BacklogClient({
     }
   }
 
+  /**
+   * สร้างงานจากหน้า backlog — งานที่สร้างใหม่จะไปอยู่ท้าย backlog เสมอ
+   * ถ้าสร้างในกล่อง sprint ต้องยิงต่ออีกครั้งเพื่อย้ายเข้า sprint เพราะ
+   * API สร้าง issue ไม่รับ sprintId (sprint เป็นเรื่องของการจัดลำดับ)
+   */
+  async function createCard(
+    target: string,
+    values: QuickCreateValues,
+  ): Promise<boolean> {
+    const typeId = values.typeId || defaultTypeId;
+    if (!typeId) {
+      setError("โปรเจกต์นี้ยังไม่มีชนิดงาน");
+      return false;
+    }
+    setError(null);
+    try {
+      const res = await fetch("/api/issues", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectKey,
+          typeId,
+          summary: values.summary,
+          ...(values.assigneeId ? { assigneeId: values.assigneeId } : {}),
+          ...(values.dueDate ? { dueDate: values.dueDate } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const b = await res.json().catch(() => null);
+        throw new Error(b?.error?.message ?? "สร้างงานไม่สำเร็จ");
+      }
+      let { issue } = await res.json();
+
+      if (target !== BACKLOG) {
+        const last =
+          sprints.find((s) => s._id === target)?.cards.at(-1) ?? null;
+        const mRes = await fetch(`/api/issues/${issue.key}/rank`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prevRank: last?.rank ?? null,
+            nextRank: null,
+            sprintId: target,
+          }),
+        });
+        if (mRes.ok) {
+          const b = await mRes.json();
+          issue = { ...issue, rank: b.issue.rank, version: b.issue.version };
+        }
+      }
+
+      const card: BacklogCard = {
+        _id: issue._id,
+        key: issue.key,
+        summary: issue.summary,
+        typeId: issue.typeId,
+        statusName: statusNames[issue.statusId] ?? "?",
+        statusCategory: issue.statusCategory ?? "",
+        priority: issue.priority,
+        storyPoints: issue.storyPoints ?? null,
+        assigneeId: issue.assigneeId ?? null,
+        sprintId: target === BACKLOG ? null : target,
+        rank: issue.rank ?? "",
+        version: issue.version,
+      };
+      if (target === BACKLOG) {
+        setBacklog((l) => [...l, card]);
+      } else {
+        setSprints((ss) =>
+          ss.map((s) =>
+            s._id === target ? { ...s, cards: [...s.cards, card] } : s,
+          ),
+        );
+      }
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
+  }
+
   function onPointsSaved(id: string, points: number | null, version: number) {
     const patch = (c: BacklogCard) =>
       c._id === id ? { ...c, storyPoints: points, version } : c;
@@ -615,7 +720,7 @@ export default function BacklogClient({
   return (
     <div className="flex flex-col gap-4">
       {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+        <div className="border-2 border-fire bg-fire-soft px-3 py-2 text-sm font-semibold text-fire">
           {error}
         </div>
       )}
@@ -711,6 +816,16 @@ export default function BacklogClient({
                 ))}
               </Container>
             </SortableContext>
+            {canCreateIssue && (
+              <QuickCreate
+                issueTypes={issueTypes}
+                members={members}
+                defaultTypeId={defaultTypeId}
+                label="+ เพิ่มงานเข้า sprint นี้"
+                tone={s.state === "ACTIVE" ? "var(--pipe)" : "var(--accent)"}
+                onCreate={(v) => createCard(s._id, v)}
+              />
+            )}
           </section>
         ))}
 
@@ -749,6 +864,16 @@ export default function BacklogClient({
               ))}
             </Container>
           </SortableContext>
+          {canCreateIssue && (
+            <QuickCreate
+              issueTypes={issueTypes}
+              members={members}
+              defaultTypeId={defaultTypeId}
+              label="+ เพิ่มงานเข้า backlog"
+              tone="var(--coin-ink)"
+              onCreate={(v) => createCard(BACKLOG, v)}
+            />
+          )}
         </section>
       </DndContext>
 

@@ -241,6 +241,7 @@ export async function updateIssueAction(
   try {
     const { project } = await getProjectForUser(projectKey, userId);
     const input = {
+      typeId: str(formData, "typeId"),
       summary: str(formData, "summary"),
       description: str(formData, "description"),
       priority: str(formData, "priority"),

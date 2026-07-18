@@ -30,7 +30,7 @@ interface PendingInvite {
 
 const initialInvite: InviteFormState = {};
 const inputClass =
-  "rounded-md border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent";
+  "border-2 border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent";
 
 function inviteLink(token: string): string {
   if (typeof window === "undefined") return `/invite/${token}`;
@@ -155,7 +155,7 @@ export function MembersManager({
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            className="btn-block border-2 border-border-strong bg-accent px-3 py-1.5 text-xs font-bold text-white hover:bg-accent-hover"
           >
             + เพิ่มสมาชิก
           </button>
@@ -163,14 +163,17 @@ export function MembersManager({
       </div>
 
       {rowError && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p className="border-2 border-fire bg-fire-soft px-3 py-2 text-xs font-semibold text-fire">
           {rowError}
         </p>
       )}
 
       <ul className="flex flex-col gap-2">
         {members.map((m) => (
-          <li key={m.id} className="flex items-center gap-2.5">
+          <li
+            key={m.id}
+            className="flex items-center gap-2.5 border-2 border-border bg-surface px-3 py-2"
+          >
             <Avatar id={m.id} name={m.name} image={m.image} size="sm" />
             <span className="flex-1 text-sm font-medium">
               {m.name}
@@ -203,13 +206,13 @@ export function MembersManager({
                   title={
                     isLastAdmin(m) ? "ต้องมี Admin อย่างน้อย 1 คน" : undefined
                   }
-                  className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-500/10 disabled:opacity-30"
+                  className="border-2 border-fire px-2 py-1 text-xs font-bold text-fire transition-colors hover:bg-fire hover:text-white disabled:opacity-30"
                 >
                   เอาออก
                 </button>
               </>
             ) : (
-              <span className="rounded bg-foreground/10 px-2 py-0.5 text-xs text-foreground/60">
+              <span className="border border-border bg-surface-hover px-2 py-0.5 text-xs font-semibold text-muted">
                 {m.role}
               </span>
             )}
@@ -226,16 +229,16 @@ export function MembersManager({
             {invitations.map((inv) => (
               <li
                 key={inv.id}
-                className="flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm"
+                className="flex items-center gap-2 border-2 border-dashed border-border bg-surface px-3 py-2 text-sm"
               >
                 <span className="flex-1">{inv.email}</span>
-                <span className="rounded bg-foreground/10 px-2 py-0.5 text-xs text-foreground/60">
+                <span className="border border-border bg-surface-hover px-2 py-0.5 text-xs font-semibold text-muted">
                   {inv.role}
                 </span>
                 <button
                   type="button"
                   onClick={() => copyInviteLink(inv.id, inv.token)}
-                  className="rounded px-2 py-1 text-xs text-accent hover:bg-accent-soft"
+                  className="border-2 border-accent px-2 py-1 text-xs font-bold text-accent transition-colors hover:bg-accent-soft"
                 >
                   {copiedId === inv.id ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
                 </button>
@@ -243,7 +246,7 @@ export function MembersManager({
                   type="button"
                   onClick={() => setRevokeTarget(inv)}
                   disabled={isPending}
-                  className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-500/10 disabled:opacity-40"
+                  className="border-2 border-fire px-2 py-1 text-xs font-bold text-fire transition-colors hover:bg-fire hover:text-white disabled:opacity-40"
                 >
                   ยกเลิก
                 </button>
@@ -283,14 +286,14 @@ export function MembersManager({
             <button
               type="button"
               onClick={() => setRemoveTarget(null)}
-              className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-hover"
+              className="btn-block border-2 border-border-strong bg-surface px-3 py-2 text-sm font-bold hover:bg-surface-hover"
             >
               ยกเลิก
             </button>
             <button
               type="button"
               onClick={confirmRemove}
-              className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+              className="btn-block border-2 border-border-strong bg-fire px-3 py-2 text-sm font-bold text-white hover:opacity-90"
             >
               เอาออก
             </button>
@@ -313,14 +316,14 @@ export function MembersManager({
             <button
               type="button"
               onClick={() => setRevokeTarget(null)}
-              className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-hover"
+              className="btn-block border-2 border-border-strong bg-surface px-3 py-2 text-sm font-bold hover:bg-surface-hover"
             >
               ปิด
             </button>
             <button
               type="button"
               onClick={confirmRevoke}
-              className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+              className="btn-block border-2 border-border-strong bg-fire px-3 py-2 text-sm font-bold text-white hover:opacity-90"
             >
               ยกเลิกคำเชิญ
             </button>
@@ -364,19 +367,19 @@ function AddMemberModal({
     <Modal open={open} onClose={handleClose} title="เพิ่มสมาชิก" size="sm">
       <form action={formAction} className="flex flex-col gap-3" noValidate>
         {state.error && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p className="border-2 border-fire bg-fire-soft px-3 py-2 text-xs font-semibold text-fire">
             {state.error}
           </p>
         )}
 
         {state.added && (
-          <p className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700">
+          <p className="border-2 border-pipe bg-pipe-soft px-3 py-2 text-xs font-semibold text-pipe">
             เพิ่ม {state.added} เข้าโปรเจกต์แล้ว
           </p>
         )}
 
         {state.pending && (
-          <div className="flex flex-col gap-1 rounded-md bg-accent-soft px-3 py-2 text-xs">
+          <div className="flex flex-col gap-1 border-2 border-accent bg-accent-soft px-3 py-2 text-xs">
             <span>
               {state.pending.email} ยังไม่มีบัญชี — ส่งลิงก์นี้ให้เขาสมัคร:
             </span>
@@ -390,7 +393,7 @@ function AddMemberModal({
               <button
                 type="button"
                 onClick={() => copyPendingLink(state.pending!.token)}
-                className="rounded-md bg-accent px-2 py-1 text-white"
+                className="border-2 border-border-strong bg-accent px-2 py-1 font-bold text-white"
               >
                 {copied ? "คัดลอกแล้ว" : "คัดลอก"}
               </button>
@@ -429,14 +432,14 @@ function AddMemberModal({
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-hover"
+            className="btn-block border-2 border-border-strong bg-surface px-3 py-2 text-sm font-bold hover:bg-surface-hover"
           >
             ปิด
           </button>
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="btn-block border-2 border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-hover disabled:opacity-60"
           >
             {pending ? "กำลังเชิญ…" : "เชิญ"}
           </button>

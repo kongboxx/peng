@@ -255,6 +255,21 @@ h3 {
   );
 }
 
+/* พื้นฉากฮีโร่ — ฟ้าเกมสดใสไล่ลงมาหาพื้นทราย ทับด้วยตารางพิกเซลจาง ๆ
+   ให้รู้สึกเป็นฉากในเกมมากกว่าพื้นหลังเว็บเรียบ ๆ */
+.hero-sky {
+  background-color: var(--sky);
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--sky) 92%, white) 0%,
+      var(--sky) 45%,
+      var(--background) 100%
+    ),
+    repeating-linear-gradient(90deg, #21181b0a 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(0deg, #21181b0a 0 1px, transparent 1px 32px);
+}
+
 /* เส้นสแกนจอ CRT — จาง ๆ พอให้รู้สึก ไม่รบกวนการอ่าน
    ใช้กับพื้นหลังฉากใหญ่เท่านั้น ไม่ใช้ทับข้อความ */
 .scanlines {
@@ -335,6 +350,44 @@ h3 {
   transform: none;
 }
 
+/* ---------- การ์ดงาน (บอร์ด/backlog) ----------
+   เอียงเข้าหาผู้ใช้เล็กน้อยตอน hover — ใช้ perspective + rotateX จริง ไม่ใช่
+   แค่เลื่อนขึ้น จึงรู้สึกว่าการ์ดยกตัวขึ้นมาจากพื้น เงาทึบขยายตามให้สอดคล้อง
+   ระวัง: animate เฉพาะ transform/box-shadow เท่านั้น (GPU) */
+.card-3d {
+  box-shadow: 3px 3px 0 0 var(--edge);
+  transform-style: preserve-3d;
+  transition:
+    transform 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+.card-3d:hover {
+  transform: perspective(600px) rotateX(4deg) translate3d(-2px, -3px, 0);
+  box-shadow: 6px 7px 0 0 var(--edge);
+}
+.card-3d:active {
+  transform: perspective(600px) translate3d(2px, 2px, 0);
+  box-shadow: 1px 1px 0 0 var(--edge);
+}
+
+/* การ์ดที่เพิ่งถูกสร้าง — เด้งเข้ามาแทนที่จะโผล่เฉย ๆ */
+@keyframes card-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03) translateY(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.card-pop {
+  animation: card-pop 260ms ease-out both;
+}
+
 /* กะพริบแบบเคอร์เซอร์เกมยุคนั้น — ใช้กับตัวชี้เดียวเท่านั้น */
 @keyframes blink-step {
   0%,
@@ -361,6 +414,15 @@ h3 {
   }
   .rise-in {
     animation: none;
+  }
+  .card-pop {
+    animation: none;
+  }
+  .card-3d,
+  .card-3d:hover,
+  .card-3d:active {
+    transform: none;
+    transition: none;
   }
   .btn-block,
   .btn-block:hover,

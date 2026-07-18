@@ -34,6 +34,37 @@ export function toSubtaskView(issue: IIssue, project: IProject): SubtaskView {
   };
 }
 
+/** งานหลักแบบย่อ — ใช้โชว์ที่หัวงานย่อยว่ามันห้อยอยู่ใต้ใคร */
+export interface ParentRef {
+  key: string;
+  summary: string;
+  typeIcon: string;
+}
+
+/**
+ * งานหลักของ issue นี้ (ถ้ามี) — ที่ผ่านมาความสัมพันธ์ parent/child มองเห็นได้
+ * ทางเดียวคือจากงานหลักลงมา เปิดงานย่อยขึ้นมาเองแล้วไม่รู้ว่าเป็นลูกของงานไหน
+ */
+export async function getParentRef(
+  parentId: Types.ObjectId | null | undefined,
+  project: IProject,
+): Promise<ParentRef | null> {
+  if (!parentId) return null;
+  await connectDB();
+  const parent = await Issue.findOne({ _id: parentId, deletedAt: null })
+    .select("key summary typeId")
+    .lean<Pick<IIssue, "key" | "summary" | "typeId">>();
+  if (!parent) return null;
+  const type = project.issueTypes.find(
+    (t) => t._id.toString() === parent.typeId.toString(),
+  );
+  return {
+    key: parent.key,
+    summary: parent.summary,
+    typeIcon: type?.icon ?? "🔧",
+  };
+}
+
 /** งานย่อยทั้งหมดของงานหลัก เรียงตาม rank/สร้างก่อน (project โหลดมาแล้วจากหน้า) */
 export async function listSubtasks(
   parentId: Types.ObjectId,

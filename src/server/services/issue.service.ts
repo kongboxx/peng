@@ -19,6 +19,7 @@ import {
   updateIssueSchema,
 } from "@/server/validation/issue.schema";
 import { sanitizeRichText } from "@/server/lib/richText";
+import { ISSUE_LEVEL } from "@/lib/constants";
 import { getProjectForUser } from "./project.service";
 import { checkHierarchy } from "./hierarchy";
 import { recordActivity } from "./activity.service";
@@ -268,9 +269,35 @@ export async function updateIssue(
   const { project, role } = await resolveProjectRole(current, userId);
   requirePermission(role, "issue:write");
 
-  // ตรวจ hierarchy ใหม่เฉพาะเมื่อเปลี่ยน parent
-  if (data.parentId !== undefined) {
-    await validateHierarchy(project, current.typeId.toString(), data.parentId);
+  // ตรวจ hierarchy ใหม่เมื่อเปลี่ยน parent "หรือ" เปลี่ยนประเภทงาน — การเปลี่ยน
+  // ประเภทก็เปลี่ยน level ได้ (เช่น Task → Subtask) จึงต้องตรวจกับ parent ที่มี
+  // อยู่จริงตอนนี้ ไม่ใช่ตรวจเฉพาะตอนที่ client ส่ง parentId มาด้วย
+  if (data.parentId !== undefined || data.typeId !== undefined) {
+    const nextTypeId = data.typeId ?? current.typeId.toString();
+    const nextParentId =
+      data.parentId !== undefined
+        ? data.parentId
+        : (current.parentId?.toString() ?? null);
+    await validateHierarchy(project, nextTypeId, nextParentId);
+
+    // ถ้างานนี้มีลูกอยู่ ห้ามลดชั้นตัวเองลงไปเป็น Subtask — ลูกจะกลายเป็น
+    // Subtask ใต้ Subtask ซึ่งผิดกติกา แต่ validateHierarchy มองแค่ขาขึ้นหา
+    // parent จึงจับกรณีนี้ไม่ได้ ต้องเช็กขาลงเอง
+    if (data.typeId && data.typeId !== current.typeId.toString()) {
+      const nextLevel = levelOfType(project, nextTypeId);
+      if (nextLevel === ISSUE_LEVEL.SUBTASK) {
+        const childCount = await Issue.countDocuments({
+          parentId: current._id,
+          deletedAt: null,
+        });
+        if (childCount > 0) {
+          throw errors.unprocessable(
+            "งานนี้มีงานย่อยอยู่ จึงเปลี่ยนเป็นชนิดงานย่อยไม่ได้",
+            "typeId",
+          );
+        }
+      }
+    }
   }
   assertAssigneeIsMember(project, data.assigneeId);
 
@@ -284,6 +311,8 @@ export async function updateIssue(
     if (v === undefined) continue;
     if (k === "assigneeId" || k === "parentId") {
       $set[k] = v === null ? null : new Types.ObjectId(v as string);
+    } else if (k === "typeId") {
+      $set[k] = new Types.ObjectId(v as string);
     } else {
       $set[k] = v;
     }

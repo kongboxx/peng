@@ -19,6 +19,9 @@ export const createIssueSchema = z.object({
 });
 
 export const updateIssueSchema = z.object({
+  // เปลี่ยนประเภทงานได้ (Task ↔ Bug ฯลฯ) — service จะตรวจ hierarchy ซ้ำให้
+  // เพราะการเปลี่ยน level อาจทำให้ความสัมพันธ์กับ parent เดิมผิดกติกา
+  typeId: objectId.optional(),
   summary: z.string().trim().min(1).max(SUMMARY_MAX).optional(),
   description: z.string().trim().max(20000).optional(),
   priority: z.enum(PRIORITIES).optional(),
