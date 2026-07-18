@@ -8,7 +8,13 @@ import type { AuthFormState } from "@/app/(auth)/state";
 
 const initialState: AuthFormState = {};
 
-export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
+export function LoginForm({
+  googleEnabled,
+  next,
+}: {
+  googleEnabled: boolean;
+  next?: string;
+}) {
   const [state, formAction, pending] = useActionState(
     loginAction,
     initialState,
@@ -31,6 +37,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
       )}
 
       <form action={formAction} className="flex flex-col gap-4" noValidate>
+        {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-col gap-1 text-sm">
           <span>อีเมล</span>
           <input
@@ -74,6 +81,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
       {googleEnabled && (
         <form action={loginWithGoogle}>
+          {next && <input type="hidden" name="next" value={next} />}
           <button
             type="submit"
             className="w-full rounded-md border border-foreground/20 px-3 py-2 font-medium hover:bg-foreground/5"
@@ -85,7 +93,14 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
       <p className="text-center text-sm text-foreground/60">
         ยังไม่มีบัญชี?{" "}
-        <Link href="/?auth=register" className="underline">
+        <Link
+          href={
+            next
+              ? `/?auth=register&next=${encodeURIComponent(next)}`
+              : "/?auth=register"
+          }
+          className="underline"
+        >
           สมัครสมาชิก
         </Link>
       </p>

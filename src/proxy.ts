@@ -7,6 +7,7 @@ import {
   clientIp,
   RATE_LIMITS,
 } from "@/server/security/rate-limit";
+import { isSafeRedirectPath } from "@/lib/safe-redirect";
 
 /**
  * Route guard (เดิม middleware.ts). Next 16: proxy รันบน nodejs runtime.
@@ -16,6 +17,9 @@ import {
 const { auth } = NextAuth(authConfig);
 
 const PUBLIC_PATHS = new Set(["/"]);
+// prefix ที่เปิดสาธารณะ — /invite/<token> ต้องเข้าได้แม้ยังไม่ล็อกอิน เพราะ
+// token ในลิงก์เองคือด่านตรวจสิทธิ์อยู่แล้ว (ดู getInvitationLanding)
+const PUBLIC_PATH_PREFIXES = ["/invite/"];
 // หน้า login/register เดิมถูกแทนด้วย modal บนหน้าแรก (?auth=login|register)
 const LOGIN_URL = "/?auth=login";
 // map path เดิม (bookmark/ลิงก์เก่า) → modal ที่เทียบเท่า
@@ -23,6 +27,13 @@ const AUTH_SHIM: Record<string, string> = {
   "/login": "/?auth=login",
   "/register": "/?auth=register",
 };
+
+function isPublicPath(path: string): boolean {
+  return (
+    PUBLIC_PATHS.has(path) ||
+    PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))
+  );
+}
 
 export default auth((req) => {
   const { nextUrl } = req;
@@ -76,8 +87,16 @@ export default auth((req) => {
     return NextResponse.redirect(new URL(AUTH_SHIM[path], nextUrl));
   }
 
-  if (!PUBLIC_PATHS.has(path)) {
-    return NextResponse.redirect(new URL(LOGIN_URL, nextUrl));
+  if (!isPublicPath(path)) {
+    const loginUrl = new URL(LOGIN_URL, nextUrl);
+    // เก็บปลายทางเดิมไว้ใน ?next= เพื่อเด้งกลับมาที่นี่หลังล็อกอินสำเร็จ —
+    // path+search มาจาก URL ของ request เองเสมอ (ไม่ใช่ query ที่ผู้ใช้แทรกค่า
+    // มาได้) แต่ validate ผ่าน isSafeRedirectPath อีกชั้นเพื่อความรัดกุม
+    const target = `${path}${nextUrl.search}`;
+    if (isSafeRedirectPath(target)) {
+      loginUrl.searchParams.set("next", target);
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

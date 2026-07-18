@@ -7,6 +7,7 @@ import { signIn, signOut } from "@/server/auth/auth";
 import { registerUser } from "@/server/services/auth.service";
 import { isAppError } from "@/server/errors/AppError";
 import { loginSchema, registerSchema } from "@/server/validation/auth.schema";
+import { safeRedirectTarget } from "@/lib/safe-redirect";
 import type { AuthFormState } from "./state";
 
 function fieldErrorsFromZod(err: z.ZodError): Record<string, string> {
@@ -45,11 +46,13 @@ export async function registerAction(
   }
 
   // สมัครสำเร็จ → auto sign-in (redirect throws NEXT_REDIRECT ให้ propagate)
+  // redirectTo: กลับไปปลายทางเดิม (เช่น /invite/<token>) ถ้ามีและปลอดภัย
+  // (validate ผ่าน safeRedirectTarget กัน open-redirect) ไม่งั้นตกไป /dashboard
   try {
     await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
-      redirectTo: "/dashboard",
+      redirectTo: safeRedirectTarget(formData.get("next")),
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -79,7 +82,7 @@ export async function loginAction(
     await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
-      redirectTo: "/dashboard",
+      redirectTo: safeRedirectTarget(formData.get("next")),
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -91,8 +94,10 @@ export async function loginAction(
   return {};
 }
 
-export async function loginWithGoogle() {
-  await signIn("google", { redirectTo: "/dashboard" });
+export async function loginWithGoogle(formData: FormData) {
+  await signIn("google", {
+    redirectTo: safeRedirectTarget(formData.get("next")),
+  });
 }
 
 export async function logoutAction() {

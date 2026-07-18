@@ -8,7 +8,7 @@ import type { AuthFormState } from "@/app/(auth)/state";
 
 const initialState: AuthFormState = {};
 
-export function RegisterForm() {
+export function RegisterForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState(
     registerAction,
     initialState,
@@ -31,6 +31,7 @@ export function RegisterForm() {
       )}
 
       <form action={formAction} className="flex flex-col gap-4" noValidate>
+        {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-col gap-1 text-sm">
           <span>ชื่อ</span>
           <input
@@ -90,7 +91,14 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-foreground/60">
         มีบัญชีแล้ว?{" "}
-        <Link href="/?auth=login" className="underline">
+        <Link
+          href={
+            next
+              ? `/?auth=login&next=${encodeURIComponent(next)}`
+              : "/?auth=login"
+          }
+          className="underline"
+        >
           เข้าสู่ระบบ
         </Link>
       </p>

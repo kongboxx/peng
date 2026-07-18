@@ -43,6 +43,9 @@ export default async function Home({ searchParams }: Props) {
   );
   const showLogin = !isLoggedIn && sp.auth === "login";
   const showRegister = !isLoggedIn && sp.auth === "register";
+  // ปลายทางหลังล็อกอิน (เช่น /invite/<token>) — validate จริงตอน signIn()
+  // ใน (auth)/actions.ts (safeRedirectTarget) ที่นี่แค่ส่งผ่านดิบ ๆ
+  const next = typeof sp.next === "string" ? sp.next : undefined;
 
   return (
     <div className="flex min-h-full flex-col">
@@ -139,10 +142,10 @@ export default async function Home({ searchParams }: Props) {
       </footer>
 
       <AuthModal open={showLogin} label="เข้าสู่ระบบ">
-        <LoginForm googleEnabled={googleEnabled} />
+        <LoginForm googleEnabled={googleEnabled} next={next} />
       </AuthModal>
       <AuthModal open={showRegister} label="สมัครสมาชิก">
-        <RegisterForm />
+        <RegisterForm next={next} />
       </AuthModal>
     </div>
   );

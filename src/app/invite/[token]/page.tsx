@@ -117,13 +117,13 @@ export default async function InvitePage({ params }: Props) {
         </p>
         <div className="flex gap-2">
           <Link
-            href="/?auth=login"
+            href={`/?auth=login&next=${encodeURIComponent(`/invite/${token}`)}`}
             className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white"
           >
             เข้าสู่ระบบ
           </Link>
           <Link
-            href="/?auth=register"
+            href={`/?auth=register&next=${encodeURIComponent(`/invite/${token}`)}`}
             className="rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-hover"
           >
             สมัครสมาชิก
@@ -139,8 +139,8 @@ export default async function InvitePage({ params }: Props) {
       <Card>
         {header}
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          คำเชิญนี้สำหรับ <strong>{invite.email}</strong> แต่คุณล็อกอินเป็น{" "}
-          <strong>{session?.user?.email}</strong> —
+          คำเชิญนี้สำหรับ <strong>{maskEmail(invite.email)}</strong>{" "}
+          แต่คุณล็อกอินเป็น <strong>{session?.user?.email}</strong> —
           กรุณาออกจากระบบแล้วเข้าใหม่ด้วยอีเมลที่ถูกเชิญ
         </p>
       </Card>
