@@ -46,7 +46,7 @@ export default async function DashboardPage() {
             ยังไม่มีงานที่มอบหมายให้คุณ 🎉
           </div>
         ) : (
-          <ul className="overflow-hidden rounded-lg border border-border">
+          <ul className="overflow-hidden rounded-2xl border-2 border-border">
             {myWork.rows.map((r, idx) => (
               <li
                 key={r.key}
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
               <Link
                 key={p.key}
                 href={`/projects/${p.key}/board`}
-                className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-accent hover:bg-surface-hover"
+                className="flex items-center gap-3 rounded-2xl border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-accent hover:bg-surface-hover"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-accent/15 text-xs font-bold uppercase text-accent">
                   {p.key.slice(0, 2)}

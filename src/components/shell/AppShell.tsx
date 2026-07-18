@@ -83,7 +83,7 @@ function UserMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-lg border border-border bg-background py-1 shadow-lg"
+          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border-2 border-border bg-background py-1 shadow-lg"
         >
           <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
             <Avatar id={userId} name={display} image={userImage} size="md" />
@@ -130,9 +130,9 @@ function NavItem({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+      className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-sm transition-colors ${
         active
-          ? "bg-accent-soft font-medium text-accent"
+          ? "bg-accent-soft font-semibold text-accent"
           : "text-foreground/80 hover:bg-surface-hover"
       }`}
     >
@@ -145,7 +145,7 @@ function NavItem({
 /** ตัวย่อ key เป็น badge สี่เหลี่ยม (เหมือน avatar โปรเจกต์ของ Jira) */
 function ProjectBadge({ pkey }: { pkey: string }) {
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent/15 text-[10px] font-bold uppercase text-accent">
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/15 font-display text-[10px] font-bold uppercase text-accent">
       {pkey.slice(0, 2)}
     </span>
   );
@@ -176,15 +176,17 @@ export function AppShell({
   return (
     <div className="flex h-full">
       {/* Sidebar */}
-      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
+      <aside className="flex w-60 shrink-0 flex-col border-r-2 border-border bg-surface">
         <Link
           href="/dashboard"
-          className="flex h-14 items-center gap-2 border-b border-border px-4"
+          className="flex h-14 items-center gap-2.5 border-b-2 border-border px-4"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded bg-accent text-sm font-bold text-white">
+          <span className="block-edge flex h-8 w-8 items-center justify-center rounded-lg bg-fire font-display text-sm font-bold text-white ring-2 ring-[color-mix(in_srgb,var(--fire)_55%,#000)]">
             พ
           </span>
-          <span className="font-semibold">{dict.app.name}</span>
+          <span className="font-display text-base font-bold">
+            {dict.app.name}
+          </span>
         </Link>
 
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
@@ -268,7 +270,7 @@ export function AppShell({
                   <Link
                     key={p.key}
                     href={`/projects/${p.key}`}
-                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+                    className={`flex items-center gap-2.5 rounded-full px-3 py-1.5 text-sm transition-colors ${
                       p.key === currentKey
                         ? "font-medium text-foreground"
                         : "text-foreground/70 hover:bg-surface-hover"
@@ -283,10 +285,10 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="border-t border-border p-3">
+        <div className="border-t-2 border-border p-3">
           <Link
             href="/projects/new"
-            className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+            className="btn-block flex items-center justify-center gap-1.5 rounded-full bg-pipe px-3 py-2 text-sm font-semibold text-white hover:bg-[color-mix(in_srgb,var(--pipe)_88%,#000)]"
           >
             <PlusIcon className="h-4 w-4" />
             {dict.nav.projects}
@@ -296,7 +298,7 @@ export function AppShell({
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-6">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b-2 border-border px-6">
           <div className="flex flex-1 justify-start">
             <GlobalSearch dict={dict.search} />
           </div>

@@ -120,7 +120,7 @@ export function EditIssueForm({
           id={FORM_ID}
           action={formAction}
           noValidate
-          className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+          className="flex flex-col gap-4 rounded-2xl border-2 border-border bg-surface p-4"
         >
           {/* optimistic lock: ส่ง version ที่โหลดมา (BR-011) */}
           <input type="hidden" name="version" value={version} />

@@ -147,7 +147,7 @@ function FilterMenu({
       {open && (
         <div
           role="listbox"
-          className="absolute z-30 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-72 w-56 overflow-y-auto rounded-2xl border-2 border-border bg-background p-1 shadow-lg"
         >
           {options.length === 0 ? (
             <p className="px-2 py-2 text-xs text-muted">ไม่มีตัวเลือก</p>
@@ -367,7 +367,7 @@ export function SearchClient({
       </div>
 
       {/* แถบตัวกรอง */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3">
+      <div className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-3">
         <div className="relative">
           <svg
             viewBox="0 0 24 24"
@@ -461,7 +461,7 @@ export function SearchClient({
             : "เริ่มค้นหาด้วยคำค้นหรือเลือกตัวกรองด้านบน"}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-2xl border-2 border-border">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-border bg-surface text-left text-xs uppercase tracking-wide text-muted">

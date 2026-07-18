@@ -70,7 +70,7 @@ export default async function ProjectReportsPage({ params }: Props) {
 
           {/* donut + recently resolved */}
           <div className="grid gap-3 md:grid-cols-2">
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ภาพรวมสถานะ</h2>
               <StatusDonut
                 todo={report.byCategory.todo}
@@ -80,7 +80,7 @@ export default async function ProjectReportsPage({ params }: Props) {
               />
             </section>
 
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">เสร็จล่าสุด</h2>
               {report.recentlyResolved.length === 0 ? (
                 <p className="text-sm text-muted">— ยังไม่มีงานที่เสร็จ —</p>
@@ -107,7 +107,7 @@ export default async function ProjectReportsPage({ params }: Props) {
 
           {/* burndown + velocity */}
           <div className="grid gap-3 md:grid-cols-2">
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold">Burndown</h2>
                 {burndown.status === "ok" && (
@@ -134,7 +134,7 @@ export default async function ProjectReportsPage({ params }: Props) {
               )}
             </section>
 
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Velocity</h2>
                 <div className="flex items-center gap-3 text-xs text-muted">
@@ -154,15 +154,15 @@ export default async function ProjectReportsPage({ params }: Props) {
 
           {/* breakdowns */}
           <div className="grid gap-3 md:grid-cols-3">
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ตามประเภทงาน</h2>
               <BarList slices={report.byType} />
             </section>
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ตามความสำคัญ</h2>
               <BarList slices={report.byPriority} color="#e2703a" />
             </section>
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ตามผู้รับผิดชอบ</h2>
               <BarList slices={report.byAssignee} color="#6554c0" />
             </section>

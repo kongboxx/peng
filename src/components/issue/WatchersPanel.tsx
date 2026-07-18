@@ -74,7 +74,7 @@ export function WatchersPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+    <div className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
           ผู้ติดตาม ({watchers.length})

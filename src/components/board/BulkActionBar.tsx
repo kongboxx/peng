@@ -51,7 +51,7 @@ function MenuButton({
         </svg>
       </button>
       {open && (
-        <div className="absolute z-30 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-border bg-background py-1 shadow-lg">
+        <div className="absolute z-30 mt-1 max-h-72 w-56 overflow-y-auto rounded-2xl border-2 border-border bg-background py-1 shadow-lg">
           {children(() => setOpen(false))}
         </div>
       )}

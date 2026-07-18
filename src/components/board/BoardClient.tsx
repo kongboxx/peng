@@ -186,7 +186,7 @@ function FilterDropdown({
         </svg>
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-72 w-52 overflow-y-auto rounded-lg border border-border bg-background py-1 shadow-lg">
+        <div className="absolute z-20 mt-1 max-h-72 w-52 overflow-y-auto rounded-2xl border-2 border-border bg-background py-1 shadow-lg">
           {options.map((o) => (
             <label
               key={o.value}
@@ -440,7 +440,7 @@ function CardBody({
 }
 
 const cardShellClass = (selected: boolean, draggable: boolean) =>
-  `group relative flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
+  `group relative flex flex-col gap-2 rounded-xl border-2 bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
     selected ? "border-accent ring-1 ring-accent" : "border-border"
   } ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`;
 
@@ -709,7 +709,7 @@ function WipBadge({
         {label}
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-border bg-background p-2 shadow-lg">
+        <div className="absolute right-0 z-30 mt-1 w-44 rounded-2xl border-2 border-border bg-background p-2 shadow-lg">
           <label className="mb-1 block text-[11px] text-muted">
             จำกัดจำนวนงาน (WIP)
           </label>
@@ -799,7 +799,7 @@ function ColumnManageMenu({
         ⋯
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-40 rounded-lg border border-border bg-background py-1 text-sm shadow-lg">
+        <div className="absolute right-0 z-30 mt-1 w-40 rounded-2xl border-2 border-border bg-background py-1 text-sm shadow-lg">
           <button
             type="button"
             className={item}
@@ -894,7 +894,7 @@ function ColumnHeader({
           className="w-full rounded border border-accent bg-background px-1 py-0.5 text-xs font-semibold uppercase tracking-wide outline-none"
         />
       ) : (
-        <h3 className="truncate text-xs font-semibold uppercase tracking-wide text-muted">
+        <h3 className="truncate rounded-full bg-surface-hover px-2.5 py-1 font-display text-[11px] font-semibold tracking-wide text-muted uppercase">
           {name}
         </h3>
       )}
@@ -990,11 +990,11 @@ function ColumnBody({
       data-testid="board-column"
       data-name={column.name}
       // flex-1 = พื้นหลังคอลัมน์ยืดเท่ากับคอลัมน์ที่การ์ดเยอะสุดในแถวเดียวกัน
-      className={`flex min-h-24 flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${
+      className={`flex min-h-24 flex-1 flex-col gap-2 rounded-2xl border-2 p-2.5 transition-colors ${
         isOver
           ? "border-accent bg-accent-soft"
           : overLimit
-            ? "border-red-500/50 bg-red-500/5"
+            ? "border-fire/50 bg-fire-soft"
             : "border-border bg-surface"
       }`}
     >

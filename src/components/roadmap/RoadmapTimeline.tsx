@@ -69,7 +69,7 @@ export function RoadmapTimeline({
   const gridCols = `${LABEL_W} minmax(0, 1fr)`;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+    <div className="overflow-x-auto rounded-2xl border-2 border-border bg-surface">
       <div style={{ minWidth: `calc(${LABEL_W} + ${trackMinWidth})` }}>
         {/* ---------- header: แกนเดือน ---------- */}
         <div
