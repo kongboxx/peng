@@ -9,6 +9,7 @@ export interface IBoardColumn {
   name: string;
   statusIds: Types.ObjectId[];
   order: number;
+  wipLimit?: number;
 }
 
 export interface IBoard {
@@ -25,6 +26,7 @@ const boardColumnSchema = new Schema<IBoardColumn>({
   name: { type: String, required: true, trim: true },
   statusIds: { type: [Schema.Types.ObjectId], default: [] },
   order: { type: Number, required: true },
+  wipLimit: { type: Number },
 });
 
 const boardSchema = new Schema<IBoard>(

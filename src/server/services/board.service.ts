@@ -12,6 +12,7 @@ import {
   type ITransition,
 } from "@/server/models";
 import { STATUS_CATEGORIES, type StatusCategory } from "@/lib/constants";
+import { normalizeWipLimit } from "@/lib/wip";
 import { connectDB } from "@/server/db/connect";
 import { errors } from "@/server/errors/AppError";
 import { requireProjectPermission } from "@/server/auth/rbac";
@@ -72,6 +73,7 @@ export interface BoardColumnView {
   name: string;
   statusIds: string[];
   order: number;
+  wipLimit: number | null;
   cards: BoardCard[];
 }
 
@@ -141,6 +143,7 @@ export async function getBoardForProject(
       name: col.name,
       statusIds: col.statusIds.map((s) => s.toString()),
       order: col.order,
+      wipLimit: col.wipLimit ?? null,
       cards: cardsByColumn.get(col._id.toString()) ?? [],
     }));
 
@@ -375,4 +378,29 @@ export async function moveBoardColumn(
       },
     },
   ]);
+}
+
+/**
+ * ตั้ง/ล้าง WIP limit ต่อคอลัมน์ (เตือนอย่างเดียว — ไม่บล็อกการลากการ์ด).
+ * limit จำนวนเต็มบวก → เก็บ; null/≤0/ไม่ใช่จำนวนเต็ม → ล้าง (ไม่จำกัด).
+ */
+export async function setBoardColumnWipLimit(
+  projectKey: string,
+  columnId: string,
+  limit: number | null,
+  userId: string,
+): Promise<void> {
+  const project = await loadForManage(projectKey, userId);
+  const board = await getOrCreateBoard(project);
+  const col = board.columns.find((c) => c._id.toString() === columnId);
+  if (!col) throw errors.notFound("ไม่พบคอลัมน์ที่ต้องการตั้งลิมิต");
+
+  const normalized = normalizeWipLimit(limit);
+  await connectDB();
+  await Board.updateOne(
+    { projectId: project._id, "columns._id": new Types.ObjectId(columnId) },
+    normalized != null
+      ? { $set: { "columns.$.wipLimit": normalized } }
+      : { $unset: { "columns.$.wipLimit": "" } },
+  );
 }
