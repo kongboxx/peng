@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { requireUser } from "@/server/auth/session";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { getBacklogView } from "@/server/services/backlog.service";
 import { can } from "@/server/auth/rbac";
 import BacklogClient from "@/components/backlog/BacklogClient";
@@ -17,21 +20,26 @@ export default async function BacklogPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-start justify-between">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-foreground/10 px-2 py-1 text-xs font-mono">
+      <PageHeader
+        title="Backlog"
+        description={
+          canRank
+            ? "กองงานที่ยังไม่ได้ลงมือ — ลากการ์ดขึ้นลงเพื่อจัดลำดับความสำคัญ ลากเข้า sprint เพื่อเลือกงานรอบนี้ คลิกการ์ดเพื่อเปิดรายละเอียด และคลิกตัวเลขท้ายการ์ดเพื่อแก้ story points"
+            : "กองงานที่ยังไม่ได้ลงมือ — คุณมีสิทธิ์ดูอย่างเดียว"
+        }
+        breadcrumb={
+          <>
+            <Link
+              href={`/projects/${view.projectKey}`}
+              className="hover:text-foreground hover:underline"
+            >
               {view.projectKey}
-            </span>
-            <h1 className="text-2xl font-semibold">Backlog</h1>
-          </div>
-          <p className="text-xs text-foreground/50">
-            {canRank
-              ? "ลากจัดลำดับงาน · ลากเข้า/ออก sprint · คลิกตัวเลขเพื่อแก้ story points"
-              : "คุณมีสิทธิ์ดูอย่างเดียว"}
-          </p>
-        </div>
-      </div>
+            </Link>
+            <span>/</span>
+            <span>Backlog</span>
+          </>
+        }
+      />
 
       <BacklogClient
         projectKey={view.projectKey}

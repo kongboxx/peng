@@ -8,7 +8,7 @@ export function Cloud({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className={`puff h-8 w-20 bg-white/85 dark:bg-white/25 ${className}`}
+      className={`puff cloud-puff h-8 w-20 bg-white/90 dark:bg-white/12 ${className}`}
     />
   );
 }
@@ -23,12 +23,21 @@ export function Bush({ className = "" }: { className?: string }) {
   );
 }
 
-/** เหรียญ — วงกลมเหลืองมีขอบใน หมุนรอบแกนตั้ง */
-export function Coin({ className = "" }: { className?: string }) {
+/**
+ * เหรียญ — วงกลมเหลืองมีขอบใน
+ * @param spin หมุนหรือไม่ (ปิดไว้เมื่อวางแทรกในข้อความ ไม่งั้นดึงสายตาเกินไป)
+ */
+export function Coin({
+  className = "",
+  spin = true,
+}: {
+  className?: string;
+  spin?: boolean;
+}) {
   return (
     <span
       aria-hidden
-      className={`anim-coin inline-flex h-7 w-7 items-center justify-center rounded-full bg-coin ring-2 ring-[color-mix(in_srgb,var(--coin)_60%,#000)] ${className}`}
+      className={`${spin ? "anim-coin" : ""} inline-flex h-7 w-7 items-center justify-center rounded-full bg-coin ring-2 ring-[color-mix(in_srgb,var(--coin)_60%,#000)] ${className}`}
     >
       <span className="h-3.5 w-1.5 rounded-full bg-[color-mix(in_srgb,var(--coin)_55%,#000)]" />
     </span>

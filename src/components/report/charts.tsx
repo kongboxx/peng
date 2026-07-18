@@ -47,7 +47,7 @@ export function StatusDonut({
   const segments = [
     { value: todo, color: "var(--muted)", label: "ยังไม่เริ่ม" },
     { value: inProgress, color: "var(--accent)", label: "กำลังทำ" },
-    { value: done, color: "#22a06b", label: "เสร็จแล้ว" },
+    { value: done, color: "var(--pipe)", label: "เสร็จแล้ว" },
   ];
 
   const r = 60;

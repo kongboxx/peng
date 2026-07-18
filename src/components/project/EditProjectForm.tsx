@@ -67,7 +67,7 @@ export function EditProjectForm({
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="btn-block self-start rounded-full bg-accent px-6 py-2 font-semibold text-white disabled:opacity-60"
         >
           {pending ? "กำลังบันทึก…" : "บันทึก"}
         </button>

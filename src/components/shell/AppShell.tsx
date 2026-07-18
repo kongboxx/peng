@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { logoutAction } from "@/app/(auth)/actions";
+import { PengLogo } from "@/components/brand/Brand";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { GlobalCreate } from "@/components/shell/GlobalCreate";
@@ -181,12 +182,7 @@ export function AppShell({
           href="/dashboard"
           className="flex h-14 items-center gap-2.5 border-b-2 border-border px-4"
         >
-          <span className="block-edge flex h-8 w-8 items-center justify-center rounded-lg bg-fire font-display text-sm font-bold text-white ring-2 ring-[color-mix(in_srgb,var(--fire)_55%,#000)]">
-            พ
-          </span>
-          <span className="font-display text-base font-bold">
-            {dict.app.name}
-          </span>
+          <PengLogo name={dict.app.name} />
         </Link>
 
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">

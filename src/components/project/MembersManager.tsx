@@ -148,9 +148,9 @@ export function MembersManager({
   return (
     <section className="mt-4 flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-foreground/70">
-          สมาชิก ({members.length})
-        </h2>
+        <span className="text-sm font-medium text-muted">
+          {members.length} คน
+        </span>
         {canManage && (
           <button
             type="button"

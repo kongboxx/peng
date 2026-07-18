@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -235,7 +235,7 @@ function StoryPoints({
 
   if (!editable) {
     return (
-      <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs">
+      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-surface-hover px-1.5 text-xs font-semibold text-muted">
         {card.storyPoints ?? "–"}
       </span>
     );
@@ -261,12 +261,44 @@ function StoryPoints({
     <button
       type="button"
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={() => setEditing(true)}
-      className="flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs hover:bg-foreground/20"
+      onClick={(e) => {
+        e.stopPropagation(); // ไม่ให้คลิกแก้แต้มไปเปิดหน้ารายละเอียด
+        setEditing(true);
+      }}
+      className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-surface-hover px-1.5 text-xs font-semibold text-muted hover:bg-accent-soft hover:text-accent"
       title="แก้ story points"
     >
       {card.storyPoints ?? "+"}
     </button>
+  );
+}
+
+const PRIORITY_COLOR: Record<string, string> = {
+  Highest: "bg-red-500",
+  High: "bg-orange-500",
+  Medium: "bg-yellow-500",
+  Low: "bg-sky-500",
+  Lowest: "bg-slate-400",
+};
+
+/** สีป้ายสถานะตามหมวด — ใช้ token เดียวกับบอร์ด */
+const STATUS_TONE: Record<string, string> = {
+  DONE: "bg-pipe-soft text-pipe",
+  IN_PROGRESS: "bg-accent-soft text-accent",
+  TODO: "bg-surface-hover text-muted",
+};
+
+/** จุดจับลาก — บอกให้เห็นว่าการ์ดนี้ลากได้ ไม่ต้องเดา */
+function GripIcon() {
+  return (
+    <svg viewBox="0 0 10 16" className="h-4 w-2.5 fill-current" aria-hidden>
+      <circle cx="2" cy="3" r="1.4" />
+      <circle cx="8" cy="3" r="1.4" />
+      <circle cx="2" cy="8" r="1.4" />
+      <circle cx="8" cy="8" r="1.4" />
+      <circle cx="2" cy="13" r="1.4" />
+      <circle cx="8" cy="13" r="1.4" />
+    </svg>
   );
 }
 
@@ -283,6 +315,7 @@ function Row({
   onPointsSaved: (id: string, points: number | null, version: number) => void;
   projectKey: string;
 }) {
+  const router = useRouter();
   const {
     attributes,
     listeners,
@@ -292,27 +325,56 @@ function Row({
     isDragging,
   } = useSortable({ id: card._id, disabled: !canRank });
 
+  // คลิก = เปิดงาน, กดค้างลาก = ลาก — แยกด้วยระยะที่เมาส์ขยับ (เหมือนบอร์ด)
+  const downRef = useRef<{ x: number; y: number } | null>(null);
+
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex items-center gap-2 rounded-md border border-foreground/10 bg-background px-3 py-2 text-sm ${
-        canRank ? "cursor-grab active:cursor-grabbing" : ""
+      onPointerDownCapture={(e) =>
+        (downRef.current = { x: e.clientX, y: e.clientY })
+      }
+      onClick={(e) => {
+        const d = downRef.current;
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+        router.push(`/projects/${projectKey}/issues/${card.key}`);
+      }}
+      className={`group flex items-center gap-2.5 rounded-xl border-2 border-border bg-background px-3 py-2.5 text-sm shadow-sm transition-shadow hover:shadow-md ${
+        canRank ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
       } ${isDragging ? "opacity-40" : ""}`}
       {...(canRank ? { ...listeners, ...attributes } : {})}
     >
-      <span title="ประเภทงาน">{icon}</span>
+      {canRank && (
+        <span className="shrink-0 text-border transition-colors group-hover:text-muted">
+          <GripIcon />
+        </span>
+      )}
+      <span className="shrink-0" title="ประเภทงาน">
+        {icon}
+      </span>
       <Link
         href={`/projects/${projectKey}/issues/${card.key}`}
-        className="font-mono text-xs text-foreground/50 hover:underline"
+        className="shrink-0 font-mono text-xs text-muted hover:text-accent hover:underline"
         onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         {card.key}
       </Link>
-      <span className="flex-1">{card.summary}</span>
-      <span className="rounded-full border border-foreground/15 px-2 py-0.5 text-xs text-foreground/60">
+      <span className="min-w-0 flex-1 truncate">{card.summary}</span>
+      <span
+        className={`hidden shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline ${
+          STATUS_TONE[card.statusCategory] ?? STATUS_TONE.TODO
+        }`}
+      >
         {card.statusName}
       </span>
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full ${
+          PRIORITY_COLOR[card.priority] ?? "bg-foreground/30"
+        }`}
+        title={`Priority: ${card.priority}`}
+      />
       <StoryPoints
         card={card}
         editable={canRank}
@@ -336,16 +398,14 @@ function Container({
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-14 flex-col gap-1 rounded-lg border p-2 transition-colors ${
-        isOver
-          ? "border-foreground/40 bg-foreground/5"
-          : "border-foreground/10 bg-foreground/[0.02]"
+      className={`flex min-h-14 flex-col gap-2 rounded-2xl border-2 p-2.5 transition-colors ${
+        isOver ? "border-accent bg-accent-soft" : "border-border bg-surface"
       }`}
     >
       {children}
       {empty && (
-        <p className="px-1 py-3 text-center text-xs text-foreground/40">
-          ลากงานมาที่นี่
+        <p className="rounded-xl border-2 border-dashed border-border px-1 py-5 text-center text-xs text-muted">
+          ลากงานมาวางที่นี่
         </p>
       )}
     </div>
@@ -569,17 +629,21 @@ export default function BacklogClient({
           <section key={s._id} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h2 className="font-semibold">{s.name}</h2>
+                <h2 className="font-display text-base font-bold">{s.name}</h2>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     s.state === "ACTIVE"
-                      ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                      : "bg-foreground/10 text-foreground/60"
+                      ? "bg-pipe-soft text-pipe"
+                      : "bg-surface-hover text-muted"
                   }`}
                 >
-                  {s.state}
+                  {s.state === "ACTIVE"
+                    ? "กำลังทำ"
+                    : s.state === "FUTURE"
+                      ? "ยังไม่เริ่ม"
+                      : "ปิดแล้ว"}
                 </span>
-                <span className="text-xs text-foreground/50">
+                <span className="text-xs text-muted">
                   {s.cards.length} งาน · {sumPoints(s.cards)} pts
                   {s.startDate && s.endDate
                     ? ` · ${toDateInput(s.startDate)} → ${toDateInput(s.endDate)}`
@@ -591,7 +655,7 @@ export default function BacklogClient({
                   <button
                     type="button"
                     onClick={() => setForm(s)}
-                    className="rounded-md border border-foreground/20 px-3 py-1 text-xs hover:bg-foreground/5"
+                    className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
                   >
                     แก้ไข
                   </button>
@@ -601,7 +665,7 @@ export default function BacklogClient({
                       onClick={() =>
                         sprintAction(`/api/sprints/${s._id}/start`)
                       }
-                      className="rounded-md bg-foreground px-3 py-1 text-xs font-medium text-background"
+                      className="btn-block rounded-full bg-pipe px-3.5 py-1.5 text-xs font-semibold text-white"
                     >
                       เริ่ม Sprint
                     </button>
@@ -614,7 +678,7 @@ export default function BacklogClient({
                           moveUnfinishedTo: "backlog",
                         })
                       }
-                      className="rounded-md border border-foreground/20 px-3 py-1 text-xs hover:bg-foreground/5"
+                      className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
                     >
                       ปิด Sprint
                     </button>
@@ -645,8 +709,8 @@ export default function BacklogClient({
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold">Backlog</h2>
-              <span className="text-xs text-foreground/50">
+              <h2 className="font-display text-base font-bold">Backlog</h2>
+              <span className="text-xs text-muted">
                 {backlog.length} งาน · {sumPoints(backlog)} pts
               </span>
             </div>
@@ -654,7 +718,7 @@ export default function BacklogClient({
               <button
                 type="button"
                 onClick={() => setForm("create")}
-                className="rounded-md border border-foreground/20 px-3 py-1 text-xs hover:bg-foreground/5"
+                className="btn-block rounded-full border-2 border-border bg-surface px-3.5 py-1.5 text-xs font-semibold hover:bg-surface-hover"
               >
                 + สร้าง Sprint
               </button>

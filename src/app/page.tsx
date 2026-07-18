@@ -14,6 +14,7 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { LandingEffects } from "@/components/landing/LandingEffects";
+import { PengLogo, PengMascot } from "@/components/brand/Brand";
 import {
   Bush,
   BrickBlock,
@@ -113,11 +114,12 @@ export default async function Home({ searchParams }: Props) {
       {/* ---------- แถบบนสุด ---------- */}
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="block-edge flex h-9 w-9 items-center justify-center rounded-lg bg-fire font-display text-base font-bold text-white ring-2 ring-[color-mix(in_srgb,var(--fire)_55%,#000)]">
-              พ
-            </span>
-            <span className="font-display text-lg font-bold">แพลนเอง</span>
+          <Link href="/">
+            <PengLogo
+              name="แพลนเอง"
+              markClassName="h-9 w-9"
+              textClassName="text-lg"
+            />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -152,10 +154,12 @@ export default async function Home({ searchParams }: Props) {
       <main className="flex flex-1 flex-col">
         {/* ---------- ฮีโร่ ---------- */}
         <section className="sky-gradient relative overflow-hidden pt-16 pb-32 sm:pt-24 sm:pb-40">
-          {/* เมฆลอย — ความเร็วต่างกันให้เกิดความลึก */}
-          <Cloud className="anim-drift absolute top-10 left-0 [animation-duration:44s]" />
-          <Cloud className="anim-drift absolute top-32 left-0 scale-125 [animation-duration:66s] [animation-delay:-20s]" />
-          <Cloud className="anim-drift absolute top-20 left-0 scale-75 [animation-duration:34s] [animation-delay:-9s]" />
+          {/* เมฆลอย — ก้อนใหญ่อยู่ใกล้เลยลอยเร็วกว่า ก้อนเล็กอยู่ไกลลอยช้า เกิดความลึก
+              (กำหนดขนาดด้วย h/w ไม่ใช้ scale เพราะ transform จะถูก animation ทับ) */}
+          <Cloud className="anim-drift absolute top-8 left-0 h-10 w-28 [animation-duration:26s]" />
+          <Cloud className="anim-drift absolute top-28 left-0 h-7 w-[4.5rem] [animation-duration:38s] [animation-delay:-12s]" />
+          <Cloud className="anim-drift absolute top-20 left-0 h-5 w-14 opacity-80 [animation-duration:52s] [animation-delay:-30s]" />
+          <Cloud className="anim-drift absolute top-44 left-0 h-6 w-16 opacity-70 [animation-duration:46s] [animation-delay:-5s]" />
 
           {/* บล็อกลอย — ขยับตาม scroll */}
           <div
@@ -172,7 +176,7 @@ export default async function Home({ searchParams }: Props) {
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="reveal flex flex-col items-start gap-6">
               <span className="inline-flex items-center gap-2 rounded-full bg-background/80 px-4 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/25">
-                <Coin className="h-4 w-4" />
+                <Coin spin={false} className="h-4 w-4" />
                 วางแผนงานสไตล์ Jira ในภาษาไทย
               </span>
               <h1 className="font-display text-4xl font-bold sm:text-5xl lg:text-6xl">
@@ -256,10 +260,12 @@ export default async function Home({ searchParams }: Props) {
           {/* พื้นด่าน — ท่อ พุ่มไม้ แล้วปิดด้วยแถบหญ้า */}
           <div className="pointer-events-none absolute right-0 bottom-6 left-0 flex items-end justify-between px-[6%]">
             <Bush className="hidden sm:block" />
+            {/* มาสคอตยืนบนพื้นด่าน — เพนกวิน มาจากเสียง "เพน" ในชื่อแพลนเอง */}
+            <PengMascot className="hidden h-28 w-auto sm:block" float />
             <Pipe className="hidden md:flex" />
-            <Bush className="hidden sm:block scale-75" />
+            <Bush className="hidden scale-75 sm:block" />
           </div>
-          <div className="ground-strip absolute right-0 bottom-0 left-0 h-6" />
+          <div className="ground-strip absolute right-0 bottom-0 left-0 h-8" />
         </section>
 
         {/* ---------- แนะนำ ---------- */}

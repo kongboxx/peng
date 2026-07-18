@@ -160,11 +160,11 @@ export default async function ProjectReportsPage({ params }: Props) {
             </section>
             <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ตามความสำคัญ</h2>
-              <BarList slices={report.byPriority} color="#e2703a" />
+              <BarList slices={report.byPriority} color="var(--coin)" />
             </section>
             <section className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-surface p-4">
               <h2 className="text-sm font-semibold">ตามผู้รับผิดชอบ</h2>
-              <BarList slices={report.byAssignee} color="#6554c0" />
+              <BarList slices={report.byAssignee} color="var(--brick)" />
             </section>
           </div>
         </>

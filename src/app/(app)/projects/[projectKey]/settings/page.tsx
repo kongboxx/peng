@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { requireUser } from "@/server/auth/session";
+import { PageHeader, Section } from "@/components/ui/PageHeader";
 import {
   getProjectForUser,
   getMemberDirectory,
@@ -52,29 +55,59 @@ export default async function ProjectSettingsPage({ params }: Props) {
     }));
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">ตั้งค่าโปรเจกต์</h1>
-
-      <EditProjectForm
-        projectKey={project.key}
-        name={project.name}
-        description={project.description}
-        canEdit={canEdit}
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <PageHeader
+        title="ตั้งค่าโปรเจกต์"
+        description="แก้ชื่อและคำอธิบายโปรเจกต์ เชิญสมาชิกพร้อมกำหนดสิทธิ์ และเพิ่มฟิลด์ของคุณเองลงในฟอร์มสร้างงาน"
+        breadcrumb={
+          <>
+            <Link
+              href={`/projects/${project.key}`}
+              className="hover:text-foreground hover:underline"
+            >
+              {project.key}
+            </Link>
+            <span>/</span>
+            <span>ตั้งค่า</span>
+          </>
+        }
       />
 
-      <MembersManager
-        projectKey={project.key}
-        members={memberRows}
-        invitations={invitations}
-        currentUserId={userId}
-        canManage={canManage}
-      />
+      <Section
+        title="ข้อมูลโปรเจกต์"
+        description="ชื่อที่แสดงในเมนูซ้ายและหัวบอร์ด — รหัสโปรเจกต์ (ที่นำหน้าเลขงาน) แก้ไม่ได้หลังสร้างแล้ว"
+      >
+        <EditProjectForm
+          projectKey={project.key}
+          name={project.name}
+          description={project.description}
+          canEdit={canEdit}
+        />
+      </Section>
 
-      <CustomFieldsManager
-        projectKey={project.key}
-        fields={customFields}
-        canEdit={canEdit}
-      />
+      <Section
+        title="สมาชิกและสิทธิ์"
+        description="Admin จัดการได้ทุกอย่าง · Manager แก้งานและ sprint ได้ · Member แก้เฉพาะงานของตัวเอง · Viewer ดูอย่างเดียว"
+      >
+        <MembersManager
+          projectKey={project.key}
+          members={memberRows}
+          invitations={invitations}
+          currentUserId={userId}
+          canManage={canManage}
+        />
+      </Section>
+
+      <Section
+        title="ฟิลด์กำหนดเอง"
+        description="ช่องกรอกเพิ่มเติมที่จะไปโผล่ในฟอร์มสร้างงานและหน้ารายละเอียดของโปรเจกต์นี้ เช่น “ลูกค้า” หรือ “กำหนดส่งจริง”"
+      >
+        <CustomFieldsManager
+          projectKey={project.key}
+          fields={customFields}
+          canEdit={canEdit}
+        />
+      </Section>
     </div>
   );
 }

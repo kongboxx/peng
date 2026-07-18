@@ -6,9 +6,9 @@ import type { Locale } from "@/i18n/config";
 
 /** สีแท่งตามหมวดสถานะ (ให้เข้ากับ donut ในหน้ารายงาน) */
 const BAR_COLOR: Record<StatusCategory, string> = {
-  DONE: "#22a06b",
+  DONE: "var(--pipe)",
   IN_PROGRESS: "var(--accent)",
-  TODO: "#8993a4",
+  TODO: "var(--muted)",
 };
 
 const LABEL_W = "15rem"; // คอลัมน์ชื่อ Epic

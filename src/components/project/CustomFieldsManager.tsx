@@ -66,9 +66,9 @@ export function CustomFieldsManager({
 
   return (
     <section className="mt-4 flex flex-col gap-3">
-      <h2 className="text-sm font-semibold text-foreground/70">
-        ฟิลด์กำหนดเอง ({fields.length})
-      </h2>
+      <span className="text-sm font-medium text-muted">
+        {fields.length} ฟิลด์
+      </span>
 
       {fields.length === 0 ? (
         <p className="text-xs text-muted">ยังไม่มีฟิลด์กำหนดเอง</p>

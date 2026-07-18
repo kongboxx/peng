@@ -4,6 +4,7 @@ import { requireUser } from "@/server/auth/session";
 import { getRoadmap } from "@/server/services/roadmap.service";
 import { resolveLocale } from "@/i18n/request";
 import { RoadmapTimeline } from "@/components/roadmap/RoadmapTimeline";
+import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
@@ -21,21 +22,44 @@ export default async function ProjectRoadmapPage({ params }: Props) {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <div className="flex items-center gap-2 text-sm">
-        <Link
-          href={`/projects/${project.key}`}
-          className="text-muted hover:text-foreground hover:underline"
-        >
-          {project.key}
-        </Link>
-        <span className="text-muted">/</span>
-        <h1 className="text-lg font-semibold">Roadmap</h1>
-      </div>
+      <PageHeader
+        title="Roadmap"
+        description="ภาพรวมว่างานก้อนใหญ่ (Epic) แต่ละก้อนกินเวลาช่วงไหน และตอนนี้คืบหน้าไปเท่าไร"
+        breadcrumb={
+          <>
+            <Link
+              href={`/projects/${project.key}`}
+              className="hover:text-foreground hover:underline"
+            >
+              {project.key}
+            </Link>
+            <span>/</span>
+            <span>Roadmap</span>
+          </>
+        }
+        actions={
+          <Link
+            href={`/projects/${project.key}/issues/new`}
+            className="btn-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+          >
+            + สร้างงาน
+          </Link>
+        }
+      />
 
       {epics.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-4 py-12 text-center text-sm text-muted">
-          ยังไม่มี Epic ในโปรเจกต์นี้ — สร้างงานประเภท Epic เพื่อวางแผน timeline
-        </div>
+        <EmptyState
+          title="ยังไม่มี Epic ในโปรเจกต์นี้"
+          hint="Epic คือก้อนงานใหญ่ที่กินเวลาหลายสัปดาห์ เช่น “ระบบชำระเงิน” สร้าง Epic แล้วตั้งวันเริ่มกับกำหนดส่ง แถบเวลาจะขึ้นบนหน้านี้ทันที"
+          action={
+            <Link
+              href={`/projects/${project.key}/issues/new`}
+              className="btn-block mt-1 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+            >
+              สร้างงาน แล้วเลือกชนิดเป็น Epic
+            </Link>
+          }
+        />
       ) : (
         <>
           <p className="text-sm text-muted">
