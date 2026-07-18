@@ -16,7 +16,7 @@ export function PageHeader({
   breadcrumb?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b-2 border-border-strong pb-4">
+    <div className="flex flex-col gap-2 border-b-[3px] border-border-strong pb-4">
       {breadcrumb && (
         <div className="flex items-center gap-2 text-sm text-muted">
           {breadcrumb}
@@ -50,7 +50,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="block-edge flex flex-col gap-4 border-2 border-border-strong bg-surface p-6">
+    <section className="block-edge flex flex-col gap-4 border-[3px] border-border-strong bg-surface p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-bold">{title}</h2>
         {description && <p className="text-sm text-muted">{description}</p>}
@@ -76,9 +76,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 border-2 border-dashed border-border bg-surface px-6 py-14 text-center">
+    <div className="flex flex-col items-center gap-3 border-[3px] border-dashed border-border bg-surface px-6 py-14 text-center">
       {icon && (
-        <span className="flex h-11 w-11 items-center justify-center border-2 border-accent bg-accent-soft text-accent">
+        <span className="flex h-11 w-11 items-center justify-center border-[3px] border-accent bg-accent-soft text-accent">
           {icon}
         </span>
       )}

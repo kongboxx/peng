@@ -109,7 +109,7 @@ export function RoadmapTimeline({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="block-edge overflow-x-auto border-2 border-border-strong bg-surface">
+      <div className="block-edge overflow-x-auto border-[3px] border-border-strong bg-surface">
         <div style={{ minWidth: `calc(${LABEL_W} + ${trackMinWidth})` }}>
           {/* ---------- header: แกนเวลา ---------- */}
           <div

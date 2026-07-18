@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import {
-  IBM_Plex_Sans_Thai,
-  IBM_Plex_Mono,
-  Silkscreen,
-} from "next/font/google";
+import { Chakra_Petch, IBM_Plex_Mono, Press_Start_2P } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 
-// สายพันธุ์ IBM Plex — รองรับไทย+ละติน อ่านง่าย ดูโปรเฟสชันแนล (ไม่ใช่ฟอนต์ default)
-const sans = IBM_Plex_Sans_Thai({
+// Chakra Petch — ฟอนต์เหลี่ยมแนวเทคโน และเป็นตัวเดียวที่มี subset ไทย (U+0E01-0E5B)
+// ข้อความไทยจึงได้บุคลิก 8-bit ไปด้วย ไม่ต้องจำกัดอยู่แค่ตัวอังกฤษเหมือนตอนใช้ Plex
+const sans = Chakra_Petch({
   variable: "--font-app-sans",
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700"],
@@ -20,12 +17,12 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
-// ฟอนต์พิกเซล — มีเฉพาะอักขระละติน ใช้กับชื่อแอป/รหัสงาน/ป้าย/ตัวเลขเท่านั้น
-// ห้ามใช้กับข้อความไทย จะกลายเป็นกล่องสี่เหลี่ยมทั้งบรรทัด
-const pixel = Silkscreen({
+// Press Start 2P — ฟอนต์พิกเซลของจริง มีเฉพาะอักขระละติน ตัวกว้างมาก
+// ใช้กับป้ายสั้น ๆ รหัสงาน และตัวเลขเท่านั้น ห้ามใช้กับประโยคยาวหรือข้อความไทย
+const pixel = Press_Start_2P({
   variable: "--font-app-pixel",
   subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: ["400"],
 });
 
 export const metadata: Metadata = {

@@ -142,7 +142,7 @@ export default async function Home({ searchParams }: Props) {
           >
             <div className="reveal flex flex-col items-start gap-6">
               {/* ข้อความไทยล้วน — ใช้ pixel-label ไม่ได้ ความเป็น 8-bit มาจากกรอบหนากับมุมฉากแทน */}
-              <span className="border-2 border-accent bg-background/80 px-3 py-1.5 text-xs font-bold text-accent">
+              <span className="border-[3px] border-accent bg-background/80 px-3 py-1.5 text-xs font-bold text-accent">
                 วางแผนงานของทีม เป็นภาษาไทยทั้งระบบ
               </span>
               <h1 className="text-4xl font-semibold sm:text-5xl">

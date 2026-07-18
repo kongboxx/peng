@@ -55,7 +55,7 @@ export function Avatar({
         src={image}
         alt={name}
         title={name}
-        className={`${dim} shrink-0 rounded-full object-cover ${className}`}
+        className={`${dim} avatar-round shrink-0 rounded-full object-cover ${className}`}
       />
     );
   }
@@ -63,7 +63,7 @@ export function Avatar({
   return (
     <span
       title={name}
-      className={`${dim} flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${
+      className={`${dim} avatar-round flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${
         AVATAR_COLORS[hashCode(id) % AVATAR_COLORS.length]
       } ${className}`}
     >

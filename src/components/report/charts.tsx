@@ -17,7 +17,7 @@ export function StatCard({
   accent?: boolean;
 }) {
   return (
-    <div className="block-edge flex flex-col gap-1 border-2 border-border-strong bg-surface px-4 py-3">
+    <div className="block-edge flex flex-col gap-1 border-[3px] border-border-strong bg-surface px-4 py-3">
       <span className="text-xs font-medium text-muted">{label}</span>
       <span
         className={`font-pixel text-2xl leading-tight ${accent ? "text-accent" : "text-foreground"}`}

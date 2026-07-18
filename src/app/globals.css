@@ -11,33 +11,33 @@
    ยังเป็นเครื่องมือทำงาน — ความหนาแน่นและความอ่านง่ายมาก่อนลูกเล่นเสมอ
    ============================================================ */
 :root {
-  --background: #e9edf6; /* เทาอมฟ้า — เหมือนจอ CRT ยุคนั้น */
-  --foreground: #171b2e;
-  --surface: #ffffff;
-  --surface-hover: #dbe2f0;
-  --border: #aab6d0; /* เส้นแบ่งทั่วไป 1px */
-  --border-strong: #171b2e; /* ขอบของสิ่งที่กดได้/ยกขึ้น 2px */
-  --muted: #58628a;
-  --accent: #2f5fe0;
-  --accent-hover: #1f45b5;
-  --accent-soft: #d8e2ff;
+  --background: #cfc6b0; /* ทรายอุ่น */
+  --foreground: #21181b; /* หมึกน้ำตาลดำ */
+  --surface: #f4ecd8; /* ครีม — พื้นการ์ด/พาเนล */
+  --surface-hover: #e8ddc4;
+  --border: #b3a88c; /* เส้นแบ่งทั่วไป 1px */
+  --border-strong: #21181b; /* ขอบของพาเนล/ปุ่ม 3px */
+  --muted: #6a5e48;
+  --accent: #2b8de0; /* ฟ้า — ลิงก์/สถานะกำลังทำ/เมนูที่เลือกอยู่ */
+  --accent-hover: #1d72bd;
+  --accent-soft: #cfe4f7;
 
   /* สีสื่อความหมาย — จำกัดไว้แค่นี้ ห้ามเพิ่ม */
-  --coin: #e8a80b; /* เตือน */
-  --coin-soft: #fbecc4;
-  --pipe: #1f9d57; /* สำเร็จ */
-  --pipe-soft: #ccf0dc;
-  --fire: #d32f2f; /* อันตราย/ลบ */
-  --fire-soft: #fbdcdc;
-  --brick: #b0561f;
+  --coin: #ffc83d; /* เหลือง — เตือน และเป็นสีปุ่มหลักตามต้นฉบับ */
+  --coin-soft: #fdedc2;
+  --pipe: #5bbf4a; /* เขียว — สำเร็จ */
+  --pipe-soft: #d8f0d2;
+  --fire: #e8413a; /* แดง — อันตราย/ลบ และเป็นสีแบรนด์ */
+  --fire-soft: #f9d5d3;
+  --brick: #8a5cd8; /* ม่วง */
   --sky: #8fc4ef;
 
   /* เงาทึบ — ไม่มี blur radius เด็ดขาด นั่นคือหัวใจของยุค 8-bit */
-  --edge: #171b2e;
-  --edge-soft: #171b2e33;
-  --grass-back: #2c6e3a;
-  --grass-mid: #3d8f4a;
-  --grass-front: #57ad5c;
+  --edge: #21181b;
+  --edge-soft: #21181b40;
+  --grass-back: #35702e;
+  --grass-mid: #46963b;
+  --grass-front: #5bbf4a;
 }
 
 @theme inline {
@@ -84,28 +84,34 @@
   border-radius: 0;
 }
 
+/* ข้อยกเว้นเดียว: รูปโปรไฟล์ยังเป็นวงกลม — คนคุ้นว่ารูปกลม = ตัวบุคคล
+   ต้องมาหลัง .rounded-full เพราะ specificity เท่ากัน ลำดับหลังชนะ */
+.avatar-round {
+  border-radius: 9999px;
+}
+
 /* ธีมมืด "โหมดกลางคืน" — ชุด token เดียว reuse ทั้ง auto และ force */
 :root[data-theme="dark"] {
-  --background: #0f1220;
-  --foreground: #e7ecfa;
-  --surface: #191e30;
-  --surface-hover: #252c45;
-  --border: #39425f;
-  --border-strong: #7a86ad;
-  --muted: #98a3c5;
-  --accent: #5f92ff;
-  --accent-hover: #8db0ff;
-  --accent-soft: #1b2749;
-  --coin: #ffc93c;
-  --coin-soft: #3d3115;
-  --pipe: #3fd07f;
-  --pipe-soft: #10331f;
-  --fire: #ff6b5e;
-  --fire-soft: #3d1c19;
-  --brick: #d0743a;
+  --background: #1a1416;
+  --foreground: #f0e6d2;
+  --surface: #262022;
+  --surface-hover: #332b2d;
+  --border: #4a3f3f;
+  --border-strong: #8a7a6d;
+  --muted: #a8998a;
+  --accent: #4fa3ea;
+  --accent-hover: #7bbdf2;
+  --accent-soft: #173247;
+  --coin: #ffc83d;
+  --coin-soft: #41341a;
+  --pipe: #5bbf4a;
+  --pipe-soft: #1c3a1a;
+  --fire: #ff5c54;
+  --fire-soft: #42201e;
+  --brick: #a179e0;
   --sky: #2a4f7c;
   --edge: #000000;
-  --edge-soft: #00000066;
+  --edge-soft: #00000073;
   --grass-back: #1c4526;
   --grass-mid: #275c32;
   --grass-front: #35773f;
@@ -114,26 +120,26 @@
 @media (prefers-color-scheme: dark) {
   /* ตามระบบ = มืด ยกเว้นผู้ใช้ force สว่างไว้ */
   :root:not([data-theme="light"]) {
-    --background: #0f1220;
-    --foreground: #e7ecfa;
-    --surface: #191e30;
-    --surface-hover: #252c45;
-    --border: #39425f;
-    --border-strong: #7a86ad;
-    --muted: #98a3c5;
-    --accent: #5f92ff;
-    --accent-hover: #8db0ff;
-    --accent-soft: #1b2749;
-    --coin: #ffc93c;
-    --coin-soft: #3d3115;
-    --pipe: #3fd07f;
-    --pipe-soft: #10331f;
-    --fire: #ff6b5e;
-    --fire-soft: #3d1c19;
-    --brick: #d0743a;
+    --background: #1a1416;
+    --foreground: #f0e6d2;
+    --surface: #262022;
+    --surface-hover: #332b2d;
+    --border: #4a3f3f;
+    --border-strong: #8a7a6d;
+    --muted: #a8998a;
+    --accent: #4fa3ea;
+    --accent-hover: #7bbdf2;
+    --accent-soft: #173247;
+    --coin: #ffc83d;
+    --coin-soft: #41341a;
+    --pipe: #5bbf4a;
+    --pipe-soft: #1c3a1a;
+    --fire: #ff5c54;
+    --fire-soft: #42201e;
+    --brick: #a179e0;
     --sky: #2a4f7c;
     --edge: #000000;
-    --edge-soft: #00000066;
+    --edge-soft: #00000073;
     --grass-back: #1c4526;
     --grass-mid: #275c32;
     --grass-front: #35773f;
@@ -151,15 +157,15 @@ body {
 }
 
 /* ---------- ตัวอักษร ----------
-   ฟอนต์พิกเซลไม่มีตัวไหนมีสระ/วรรณยุกต์ไทย ใช้กับไทยแล้วจะกลายเป็นสี่เหลี่ยม
-   จึงใช้ได้เฉพาะอังกฤษกับตัวเลข (ชื่อแอป รหัสงาน ป้ายกำกับ ตัวเลขสถิติ)
-   ส่วนหัวข้อภาษาไทยใช้ Plex หนัก ๆ — ความเป็น 8-bit มาจากรูปทรงและสีแทน */
+   เนื้อความและหัวข้อใช้ Chakra Petch ซึ่งเหลี่ยมอยู่แล้วและมีสระ/วรรณยุกต์ไทยครบ
+   ส่วน Press Start 2P เป็นพิกเซลของจริงแต่มีแค่ละติน จึงใช้กับป้ายสั้น ๆ กับตัวเลขเท่านั้น
+   ตัวสำรองเป็น Chakra Petch (ไม่ใช่ mono) เพราะป้ายบางอันเป็นชื่อสถานะที่ผู้ใช้ตั้งเป็นไทยได้ */
 .font-pixel {
   font-family: var(--font-app-pixel), var(--font-app-sans), sans-serif;
   letter-spacing: 0.02em;
-  /* ฟอนต์พิกเซลตัวโตกว่าปกติที่ px เท่ากัน ต้องหดลงให้เข้ากับเนื้อความรอบข้าง */
-  font-size: 0.82em;
-  line-height: 1.6;
+  /* Press Start 2P ตัวกว้างและสูงกว่าปกติมากที่ px เท่ากัน ต้องหดลงเยอะกว่าฟอนต์อื่น */
+  font-size: 0.7em;
+  line-height: 1.7;
 }
 
 h1,
@@ -170,21 +176,20 @@ h3 {
   line-height: 1.35;
 }
 
-/* ป้ายกำกับหมวด — พิกเซล ตัวพิมพ์ใหญ่ ช่องไฟกว้าง
-   ตัวสำรองเป็น Plex Sans Thai (ไม่ใช่ mono) เพราะป้ายบางอันเป็นชื่อสถานะที่ผู้ใช้ตั้งเอง
-   ถ้าเป็นไทยจะได้ตกมาที่ฟอนต์ของแอปเอง ไม่ใช่ฟอนต์ default ของเครื่อง */
+/* ป้ายกำกับหมวด — พิกเซล ตัวพิมพ์ใหญ่ */
 .pixel-label {
   font-family: var(--font-app-pixel), var(--font-app-sans), sans-serif;
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  line-height: 1.4;
+  line-height: 1.6;
 }
 
 /* ---------- ปุ่ม/การ์ด ----------
    เงาทึบเยื้องลงขวา ไม่มี blur — เหมือน sprite สองชั้นซ้อนกัน */
+/* พาเนล/การ์ด — เงาหมึกทึบเต็มสี ไม่ใช่สีจาง ตามต้นฉบับ PIXEL HOUSE */
 .block-edge {
-  box-shadow: 3px 3px 0 0 var(--edge-soft);
+  box-shadow: 4px 4px 0 0 var(--edge);
 }
 
 .btn-block {
@@ -204,9 +209,19 @@ h3 {
   box-shadow: 0 0 0 0 var(--edge);
 }
 
-/* กรอบของสิ่งที่กดได้ — หนา 2px สีเดียว ไม่ไล่เฉด */
+/* กรอบของพาเนล/ปุ่ม — หนา 3px สีเดียว ไม่ไล่เฉด */
 .pixel-border {
-  border: 2px solid var(--border-strong);
+  border: 3px solid var(--border-strong);
+}
+
+/* ปุ่มหลักแบบต้นฉบับ — พื้นเหลือง ตัวหนังสือหมึก ไม่ใช่ฟ้า/ขาว
+   ใช้กับ CTA เด่นจุดเดียวต่อหน้า ถ้าใช้ทุกปุ่มจะตีกันเอง */
+.btn-coin {
+  background: var(--coin);
+  color: #21181b;
+}
+.btn-coin:hover {
+  background: color-mix(in srgb, var(--coin) 82%, #21181b);
 }
 
 /* โฟกัสคีย์บอร์ด — กรอบทึบสี่เหลี่ยม มองเห็นชัดบนทุกพื้น */

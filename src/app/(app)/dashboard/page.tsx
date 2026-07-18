@@ -26,7 +26,7 @@ function StatTile({
   tone: string;
 }) {
   return (
-    <div className="block-edge flex flex-col gap-1 border-2 border-border-strong bg-surface px-4 py-3">
+    <div className="block-edge flex flex-col gap-1 border-[3px] border-border-strong bg-surface px-4 py-3">
       <span className={`font-pixel text-3xl leading-none ${tone}`}>
         {value}
       </span>
@@ -62,7 +62,7 @@ export default async function DashboardPage() {
         actions={
           <Link
             href="/projects/new"
-            className="btn-block border-2 border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-hover"
+            className="btn-block border-[3px] border-border-strong bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-hover"
           >
             + สร้างโปรเจกต์
           </Link>
@@ -92,7 +92,7 @@ export default async function DashboardPage() {
             hint="เมื่อมีคนมอบหมายงานให้ งานจะมาโผล่ที่นี่ ระหว่างนี้เปิดบอร์ดของโปรเจกต์เพื่อดูงานทั้งหมดได้"
           />
         ) : (
-          <ul className="border-2 border-border-strong bg-surface">
+          <ul className="border-[3px] border-border-strong bg-surface">
             {myWork.rows.map((r, idx) => (
               <li
                 key={r.key}
@@ -133,7 +133,7 @@ export default async function DashboardPage() {
             action={
               <Link
                 href="/projects/new"
-                className="btn-block border-2 border-border-strong bg-accent px-5 py-2 text-sm font-bold text-white hover:bg-accent-hover"
+                className="btn-block border-[3px] border-border-strong bg-accent px-5 py-2 text-sm font-bold text-white hover:bg-accent-hover"
               >
                 สร้างโปรเจกต์แรก
               </Link>
@@ -145,7 +145,7 @@ export default async function DashboardPage() {
               <Link
                 key={p.key}
                 href={`/projects/${p.key}/board`}
-                className="block-edge flex items-center gap-3 border-2 border-border-strong bg-surface px-4 py-3 transition-colors hover:bg-surface-hover"
+                className="block-edge flex items-center gap-3 border-[3px] border-border-strong bg-surface px-4 py-3 transition-colors hover:bg-surface-hover"
               >
                 <span className="pixel-label flex h-9 w-9 shrink-0 items-center justify-center border border-accent/40 bg-accent/15 text-accent">
                   {p.key.slice(0, 2)}

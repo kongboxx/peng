@@ -7,7 +7,7 @@ export function PengMark({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center border-2 border-border-strong bg-accent ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center border-[3px] border-border-strong bg-accent ${className}`}
       style={{ boxShadow: "2px 2px 0 0 var(--edge)" }}
     >
       {/* shapeRendering=crispEdges กัน browser ลบขอบให้เนียน ซึ่งจะทำลายความเป็นพิกเซล */}
