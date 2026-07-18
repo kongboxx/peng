@@ -12,7 +12,10 @@ export async function acceptInvitationAction(
 ): Promise<{ error: string } | void> {
   const session = await auth();
   if (!session?.user?.id || !session.user.email) {
-    throw errors.unauthenticated();
+    // คืน { error } เหมือน error path อื่นแทนการ throw — session อาจหมดอายุ
+    // ระหว่างเปิดหน้านี้ค้างไว้ ถ้า throw จะกลายเป็น unhandled server action
+    // rejection ที่ผู้ใช้ไม่เห็นข้อความไทยเลย
+    return { error: errors.unauthenticated().message };
   }
   let projectKey: string;
   try {
