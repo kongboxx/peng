@@ -266,6 +266,9 @@ interface CardVisualProps {
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
+  /** แก้หัวข้อในการ์ดได้เลย (สิทธิ์ issue:write) — คืน false ถ้าบันทึกไม่ผ่าน */
+  editableSummary?: boolean;
+  onRenameCard?: (card: BoardCard, summary: string) => Promise<boolean>;
 }
 
 /** เนื้อการ์ด (ไม่มี dnd) — ใช้ทั้งบนบอร์ดและใน DragOverlay */
@@ -279,7 +282,47 @@ function CardBody({
   selectable = false,
   selected = false,
   onToggleSelect,
+  editableSummary = false,
+  onRenameCard,
 }: CardVisualProps) {
+  const canEditSummary = editableSummary && !!onRenameCard;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(card.summary);
+  const [saving, setSaving] = useState(false);
+  const summaryRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      summaryRef.current?.focus();
+      summaryRef.current?.select();
+    }
+  }, [editing]);
+
+  function startEdit() {
+    if (!canEditSummary) return;
+    setDraft(card.summary);
+    setEditing(true);
+  }
+
+  async function commitEdit() {
+    const text = draft.trim();
+    if (saving) return;
+    if (!text || text === card.summary) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    const ok = await onRenameCard!(card, text);
+    setSaving(false);
+    if (ok) setEditing(false);
+  }
+
+  // กันไม่ให้ pointer/คลิกในโซนแก้ไขไปโดน dnd หรือคลิกเปิดการ์ด
+  const stop = {
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    onClick: (e: React.MouseEvent) => e.stopPropagation(),
+  };
+
   return (
     <>
       {selectable && (
@@ -302,7 +345,34 @@ function CardBody({
         </div>
       )}
 
-      <p className="text-sm leading-snug">{card.summary}</p>
+      {editing ? (
+        <textarea
+          ref={summaryRef}
+          rows={2}
+          value={draft}
+          disabled={saving}
+          aria-label={`หัวข้อของ ${card.key}`}
+          {...stop}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void commitEdit()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void commitEdit();
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setDraft(card.summary);
+              setEditing(false);
+            }
+          }}
+          className="resize-none rounded-sm border border-accent bg-background px-1 py-0.5 text-sm leading-snug outline-none disabled:opacity-60"
+        />
+      ) : (
+        // ไม่ใช้ดับเบิลคลิกแก้หัวข้อ — คลิกแรกจะเปิดการ์ดไปก่อนแล้ว ใช้ปุ่มดินสอแทน
+        <p className="text-sm leading-snug">{card.summary}</p>
+      )}
 
       <div className="flex items-center gap-2 text-xs text-muted">
         <span title="ประเภทงาน">{icon}</span>
@@ -313,6 +383,33 @@ function CardBody({
         >
           {card.key}
         </Link>
+        {canEditSummary && !editing && (
+          <button
+            type="button"
+            aria-label={`แก้หัวข้อของ ${card.key}`}
+            title="แก้หัวข้อ"
+            {...stop}
+            onClick={(e) => {
+              e.stopPropagation();
+              startEdit();
+            }}
+            className="rounded p-0.5 opacity-0 transition-opacity hover:bg-surface-hover hover:text-foreground group-hover:opacity-100"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="h-3.5 w-3.5"
+            >
+              <path
+                d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
 
         <span className="ml-auto flex items-center gap-2">
           {card.storyPoints != null && (
@@ -345,11 +442,46 @@ function CardBody({
 const cardShellClass = (selected: boolean, draggable: boolean) =>
   `group relative flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-sm transition-shadow hover:shadow-md ${
     selected ? "border-accent ring-1 ring-accent" : "border-border"
-  } ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
+  } ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`;
+
+/** คลิกการ์ด = เปิดรายละเอียด, กดค้างแล้วลาก = ลาก (สไตล์ Jira).
+ *  แยกกันด้วยระยะที่เมาส์ขยับ — ขยับเกิน 4px ถือว่าลาก ไม่ใช่คลิก
+ *  (ต่ำกว่า activationConstraint 6px ของ PointerSensor จึงไม่มีช่วงคาบเกี่ยว) */
+function useCardOpen(projectKey: string, cardKey: string) {
+  const router = useRouter();
+  const downRef = useRef<{ x: number; y: number } | null>(null);
+  const href = `/projects/${projectKey}/issues/${cardKey}`;
+
+  return {
+    // capture phase — ไม่ชนกับ onPointerDown ของ dnd-kit ที่ spread ทีหลัง
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      downRef.current = { x: e.clientX, y: e.clientY };
+    },
+    onClick: (e: React.MouseEvent) => {
+      // ปุ่ม/ลิงก์/ช่องกรอกในการ์ดทำงานของตัวเองไป
+      if ((e.target as HTMLElement).closest("a,button,input,textarea,select")) {
+        return;
+      }
+      const down = downRef.current;
+      downRef.current = null;
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) {
+        return; // ลากมา ไม่ใช่คลิก
+      }
+      router.push(href);
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && e.target === e.currentTarget) {
+        e.preventDefault();
+        router.push(href);
+      }
+    },
+  };
+}
 
 /** การ์ดโหมดปกติ — sortable: แทรกตำแหน่ง + จัดลำดับในคอลัมน์ได้ (Jira-style) */
 function SortableCard(props: CardVisualProps & { draggable: boolean }) {
   const { card, selected = false, draggable } = props;
+  const open = useCardOpen(props.projectKey, card.key);
   const {
     attributes,
     listeners,
@@ -375,7 +507,10 @@ function SortableCard(props: CardVisualProps & { draggable: boolean }) {
         opacity: isDragging ? 0 : 1,
       }}
       className={cardShellClass(selected, draggable)}
-      {...(draggable ? { ...listeners, ...attributes } : {})}
+      {...(draggable
+        ? { ...listeners, ...attributes }
+        : { role: "button", tabIndex: 0 })}
+      {...open}
     >
       <CardBody {...props} />
     </div>
@@ -385,6 +520,7 @@ function SortableCard(props: CardVisualProps & { draggable: boolean }) {
 /** การ์ดโหมด swimlane — draggable ธรรมดา (ลากข้ามคอลัมน์เปลี่ยนสถานะ) */
 function DraggableCard(props: CardVisualProps & { draggable: boolean }) {
   const { card, selected = false, draggable } = props;
+  const open = useCardOpen(props.projectKey, card.key);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: card._id,
     data: { card },
@@ -399,7 +535,10 @@ function DraggableCard(props: CardVisualProps & { draggable: boolean }) {
       className={`${cardShellClass(selected, draggable)} ${
         isDragging ? "opacity-40" : ""
       }`}
-      {...(draggable ? { ...listeners, ...attributes } : {})}
+      {...(draggable
+        ? { ...listeners, ...attributes }
+        : { role: "button", tabIndex: 0 })}
+      {...open}
     >
       <CardBody {...props} />
     </div>
@@ -800,6 +939,7 @@ function ColumnBody({
   selectable,
   selectedIds,
   onToggleSelect,
+  onRenameCard,
   quickAdd,
 }: {
   droppableId: string;
@@ -815,6 +955,7 @@ function ColumnBody({
   selectable: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
+  onRenameCard?: (card: BoardCard, summary: string) => Promise<boolean>;
   quickAdd?: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -837,6 +978,8 @@ function ColumnBody({
         selectable={selectable}
         selected={selectedIds.has(c._id)}
         onToggleSelect={onToggleSelect}
+        editableSummary={selectable}
+        onRenameCard={onRenameCard}
       />
     );
   });
@@ -846,7 +989,8 @@ function ColumnBody({
       ref={setNodeRef}
       data-testid="board-column"
       data-name={column.name}
-      className={`flex min-h-24 flex-col gap-2 rounded-lg border p-2 transition-colors ${
+      // flex-1 = พื้นหลังคอลัมน์ยืดเท่ากับคอลัมน์ที่การ์ดเยอะสุดในแถวเดียวกัน
+      className={`flex min-h-24 flex-1 flex-col gap-2 rounded-lg border p-2 transition-colors ${
         isOver
           ? "border-accent bg-accent-soft"
           : overLimit
@@ -929,6 +1073,7 @@ function Column({
   selectable,
   selectedIds,
   onToggleSelect,
+  onRenameCard,
   openQuickAddSignal,
   manage,
 }: {
@@ -945,6 +1090,7 @@ function Column({
   selectable: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
+  onRenameCard?: (card: BoardCard, summary: string) => Promise<boolean>;
   openQuickAddSignal?: number;
   manage?: ColumnManage;
 }) {
@@ -973,6 +1119,7 @@ function Column({
         selectable={selectable}
         selectedIds={selectedIds}
         onToggleSelect={onToggleSelect}
+        onRenameCard={onRenameCard}
         quickAdd={
           canCreateIssue ? (
             <QuickAdd
@@ -1645,6 +1792,58 @@ export default function BoardClient({
     }
   }
 
+  // แก้หัวข้อจากในการ์ด — optimistic แล้ว sync version จาก server (BR-011 optimistic lock)
+  async function renameCard(
+    card: BoardCard,
+    summary: string,
+  ): Promise<boolean> {
+    const text = summary.trim();
+    if (!text || text === card.summary) return true;
+
+    const snapshot = columns;
+    setError(null);
+    setColumns((cols) =>
+      cols.map((c) => ({
+        ...c,
+        cards: c.cards.map((x) =>
+          x._id === card._id ? { ...x, summary: text } : x,
+        ),
+      })),
+    );
+
+    try {
+      const res = await fetch(`/api/issues/${card.key}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ summary: text, version: card.version }),
+      });
+      if (!res.ok) {
+        const b = await res.json().catch(() => null);
+        throw new Error(b?.error?.message ?? "แก้หัวข้อไม่สำเร็จ");
+      }
+      const { issue } = await res.json();
+      setColumns((cols) =>
+        cols.map((c) => ({
+          ...c,
+          cards: c.cards.map((x) =>
+            x._id === card._id
+              ? {
+                  ...x,
+                  summary: issue.summary ?? text,
+                  version: issue.version ?? x.version,
+                }
+              : x,
+          ),
+        })),
+      );
+      return true;
+    } catch (err) {
+      setColumns(snapshot);
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
+  }
+
   // จำต้นทาง + snapshot ตอนเริ่มลาก (onDragOver ย้ายการ์ดข้ามคอลัมน์ระหว่างลากได้)
   const dragOriginRef = useRef<{ columnId: string } | null>(null);
   const dragSnapshotRef = useRef<BoardColumn[] | null>(null);
@@ -2088,6 +2287,7 @@ export default function BoardClient({
                     selectable={canCreateIssue}
                     selectedIds={selectedIds}
                     onToggleSelect={toggleSelect}
+                    onRenameCard={canCreateIssue ? renameCard : undefined}
                     manage={columnManage(col._id, i)}
                   />
                 ))}
@@ -2144,7 +2344,10 @@ export default function BoardClient({
                               const overLimit =
                                 limit != null && col.cards.length > limit;
                               return (
-                                <div key={col._id} className="w-72 shrink-0">
+                                <div
+                                  key={col._id}
+                                  className="flex w-72 shrink-0"
+                                >
                                   <ColumnBody
                                     droppableId={`${col._id}::${lane.key}`}
                                     column={col}
@@ -2159,6 +2362,9 @@ export default function BoardClient({
                                     selectable={canCreateIssue}
                                     selectedIds={selectedIds}
                                     onToggleSelect={toggleSelect}
+                                    onRenameCard={
+                                      canCreateIssue ? renameCard : undefined
+                                    }
                                   />
                                 </div>
                               );
