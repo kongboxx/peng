@@ -57,10 +57,11 @@ async function setBoardColumnWipLimit(
 ```
 
 - guard สิทธิ์ **Manager+** แบบเดียวกับ add/rename/delete column (`loadForManage` เดิม)
-- normalize: `limit` เป็นเลขจำนวนเต็ม > 0 → เก็บ; ไม่งั้น (null / ≤0 / ไม่ใช่จำนวนเต็ม) → ถือว่า "ล้าง"
+- หา column ใน board ที่โหลดมา (แพทเทิร์นเดียวกับ `renameBoardColumn`) — ไม่พบ → โยน `errors.notFound`
+- normalize ผ่าน pure helper `normalizeWipLimit(limit)` (แยกไว้ที่ `src/lib/wip.ts` — pure ไม่แตะ DB
+  จึง unit test ได้โดยไม่ดึง mongoose): จำนวนเต็ม > 0 → เก็บ; ไม่งั้น (null / ≤0 / ไม่ใช่จำนวนเต็ม) → `null` (ล้าง)
 - เก็บ: `Board.updateOne({ projectId, "columns._id": columnId }, { $set: { "columns.$.wipLimit": n } })`
 - ล้าง: `{ $unset: { "columns.$.wipLimit": "" } }`
-- ถ้า `matchedCount === 0` → โยน `errors.notFound` (ไม่พบคอลัมน์)
 
 ## Server action — `src/app/(app)/projects/[projectKey]/board/actions.ts`
 
@@ -108,25 +109,31 @@ async function setColumnWipLimitAction(
 
 ## Testing
 
-**Unit test ใหม่** (ไฟล์เทสต์ board.service เดิม) สำหรับ `setBoardColumnWipLimit`:
+โครงเทสต์เดิมของโปรเจกต์เป็น **pure-function unit test** (`tests/unit/`) — service ที่แตะ DB
+(เช่น `addBoardColumn`) ไม่มี unit test แต่ครอบด้วย e2e/preview. จึงแยกตรรกะ normalize เป็น
+pure helper แล้วเทสต์ตรงนั้น ส่วน guard/DB/สิทธิ์ ตรวจด้วย preview:
 
-- ตั้งลิมิตเลขบวก → คอลัมน์มี `wipLimit` ตามค่า
-- ล้างด้วย `null` → คอลัมน์ไม่มี `wipLimit`
-- `limit ≤ 0` → ถือเป็นล้าง (ไม่มี `wipLimit`)
-- ผู้ใช้ที่ไม่ใช่ Manager → โยน forbidden
-- `columnId` ไม่มีในบอร์ด → โยน notFound
+**Unit test ใหม่** `tests/unit/wip-limit.test.ts` สำหรับ `normalizeWipLimit`:
 
-**Regression:** 76 เทสต์เดิมต้องเขียวทั้งหมด
+- `normalizeWipLimit(5) === 5` (จำนวนเต็มบวก)
+- `normalizeWipLimit(null) === null`
+- `normalizeWipLimit(0) === null` และ `normalizeWipLimit(-3) === null`
+- `normalizeWipLimit(2.5) === null` (ไม่ใช่จำนวนเต็ม)
 
-**Preview (manual):**
+**Regression:** เทสต์ unit เดิมทั้งหมดต้องเขียว (`npm run test`)
 
+**Preview (manual) — ครอบ guard/DB/สิทธิ์:**
+
+- **restart dev server ก่อน** (schema path ใหม่)
 - ล็อกอิน Manager → ตั้งลิมิต → เห็น badge; งานเกิน → คอลัมน์แดง; ลากการ์ดเข้าคอลัมน์เต็ม → สำเร็จ
-- เปิดด้วย user สิทธิ์ต่ำ → เห็น badge อ่านอย่างเดียว
+- reload → ลิมิตยัง persist (มาจาก DB ไม่ใช่ localStorage)
+- เปิดด้วย user สิทธิ์ต่ำกว่า Manager → เห็น badge อ่านอย่างเดียว (ไม่มี popover)
 
 ## ไฟล์ที่แตะ
 
+- `src/lib/wip.ts` — **(ใหม่)** pure helper `normalizeWipLimit`
 - `src/server/models/board.model.ts` — เพิ่มฟิลด์ `wipLimit`
-- `src/server/services/board.service.ts` — DTO + `setBoardColumnWipLimit`
+- `src/server/services/board.service.ts` — DTO + `setBoardColumnWipLimit` (import helper จาก `@/lib/wip`)
 - `src/app/(app)/projects/[projectKey]/board/actions.ts` — `setColumnWipLimitAction`
 - `src/components/board/BoardClient.tsx` — ลบ localStorage, อ่าน server, gate สิทธิ์
 - ไฟล์เทสต์ board.service — เทสต์ใหม่
