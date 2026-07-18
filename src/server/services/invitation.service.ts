@@ -210,6 +210,12 @@ export async function acceptInvitation(
     // แล้วหน้า /invite/[token] ถึงเรียก acceptInvitation ตามหลัง — ถ้าเป็นคนเดียวกัน
     // ต้องถือว่าสำเร็จ ไม่ใช่ 409 ถ้าเป็นคนละคน (คนละ acceptedBy) ถึงจะถือว่าชนกันจริง
     if (inv.acceptedBy?.toString() === userId) {
+      // เผื่อ addMemberIfAbsent เคยพลาดตอน transition ไป accepted ครั้งก่อน (เช่น
+      // error ชั่วคราวหลัง findOneAndUpdate สำเร็จ) — ทุก retry ที่เข้า branch นี้
+      // ต้องยังพยายามเพิ่ม member ซ้ำได้เสมอ ไม่งั้นผู้ใช้จะติดค้าง "accepted แต่
+      // ไม่ได้เป็นสมาชิก" ถาวร เพราะ branch นี้ return ก่อนถึงบรรทัด addMemberIfAbsent
+      // ด้านล่าง — ฟังก์ชันนี้ idempotent (atomic conditional $push) เรียกซ้ำได้ปลอดภัย
+      await addMemberIfAbsent(inv.projectId, userId, inv.role);
       return { projectKey: project.key };
     }
     throw errors.conflict("คำเชิญนี้ถูกใช้ไปแล้ว");
