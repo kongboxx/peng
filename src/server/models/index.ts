@@ -42,3 +42,9 @@ export {
   type ISavedFilter,
   type ISavedFilterCriteria,
 } from "./saved-filter.model";
+export {
+  Invitation,
+  INVITATION_STATUSES,
+  type IInvitation,
+  type InvitationStatus,
+} from "./invitation.model";
