@@ -289,7 +289,8 @@ export async function getSprintBurndown(
   const doneOids = [...doneStatusIds].map((id) => new Types.ObjectId(id));
 
   // วันที่งานแต่ละใบ "เข้าหมวด DONE" ล่าสุด (จาก status history)
-  const doneIssues = issues.filter((i) => doneStatusIds.has(i.statusCategory));
+  // เทียบที่ statusCategory ตรง ๆ — doneStatusIds เป็นชุด "รหัสสถานะ" ไว้ query history เท่านั้น
+  const doneIssues = issues.filter((i) => i.statusCategory === "DONE");
   const doneWeightById = new Map(
     doneIssues.map((i) => [i._id.toString(), weight(i)]),
   );
