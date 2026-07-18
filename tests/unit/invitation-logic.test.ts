@@ -10,6 +10,12 @@ import {
 } from "@/server/services/invitation-logic";
 import type { Membership } from "@/server/auth/rbac";
 
+describe("INVITE_TTL_DAYS", () => {
+  it("อายุคำเชิญ 14 วันตามที่ตกลงไว้", () => {
+    expect(INVITE_TTL_DAYS).toBe(14);
+  });
+});
+
 describe("normalizeEmail", () => {
   it("lowercase + trim", () => {
     expect(normalizeEmail("  Foo@Bar.COM ")).toBe("foo@bar.com");
