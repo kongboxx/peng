@@ -1,6 +1,6 @@
 /**
  * Seed ข้อมูลสมจริงให้โปรเจกต์ PENG — ใช้เดโม/ดูหน้าตาแอปตอนมีงานจริง ๆ
- * รัน: node --env-file=.env.local --import tsx scripts/seed-peng.ts
+ * รัน: npm run seed:peng
  *
  * ทำอะไร (idempotent — รันซ้ำได้ ล้างของเดิมก่อนเสมอ):
  *  1) ลบงาน/sprint/คอมเมนต์/ประวัติของ PENG ทิ้ง แล้วรีเซ็ตเลขรัน key กลับเป็น PENG-1

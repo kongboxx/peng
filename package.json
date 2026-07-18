@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "check:db": "node --env-file=.env.local --import tsx scripts/check-db.ts",
     "seed": "node --env-file=.env.local --import tsx scripts/seed.ts",
+    "seed:peng": "node --env-file=.env.local --import tsx scripts/seed-peng.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
