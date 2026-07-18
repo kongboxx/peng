@@ -184,6 +184,38 @@ function toMemberships(project: IProject): Membership[] {
   }));
 }
 
+/**
+ * เงื่อนไข mongo: ยังเหลือ Admin มากกว่า 1 คนใน members ปัจจุบัน (ตอนเขียนจริง ไม่ใช่ snapshot ตอนอ่าน)
+ * ใช้เป็น guard ใน updateOne filter กันไม่ให้ 2 request ที่แข่งกัน demote/remove Admin คนละคน
+ * ผ่าน pre-check พร้อมกันจาก snapshot เดียวกัน แล้วเขียนสำเร็จทั้งคู่จนเหลือ Admin ศูนย์คน
+ */
+const moreThanOneAdminExpr = {
+  $expr: {
+    $gt: [
+      {
+        $size: {
+          $filter: {
+            input: "$members",
+            cond: { $eq: ["$$this.role", "Admin"] },
+          },
+        },
+      },
+      1,
+    ],
+  },
+} as const;
+
+/** แยกสาเหตุ matchedCount === 0: สมาชิกถูกลบไปแล้ว (concurrently) เทียบกับ guard บล็อกไว้ */
+async function memberStillExists(
+  projectId: IProject["_id"],
+  targetUserId: string,
+): Promise<boolean> {
+  const current = await Project.findById(projectId).lean<IProject>();
+  return (current?.members ?? []).some(
+    (m) => m.userId.toString() === targetUserId,
+  );
+}
+
 /** เปลี่ยนบทบาทสมาชิก — Admin/Manager, ให้ Admin ได้เฉพาะ Admin, กัน Admin คนสุดท้าย */
 export async function updateProjectMemberRole(
   projectKey: string,
@@ -202,7 +234,8 @@ export async function updateProjectMemberRole(
   }
 
   const members = toMemberships(project);
-  if (getProjectRole(members, targetUserId) === null) {
+  const targetRole = getProjectRole(members, targetUserId);
+  if (targetRole === null) {
     throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
   }
   if (newRole !== "Admin" && isLastAdmin(members, targetUserId)) {
@@ -210,10 +243,30 @@ export async function updateProjectMemberRole(
   }
 
   await connectDB();
-  await Project.updateOne(
-    { _id: project._id, "members.userId": new Types.ObjectId(targetUserId) },
-    { $set: { "members.$.role": newRole } },
-  );
+
+  // demote จาก Admin เป็นอย่างอื่น = ต้อง guard ที่ write-time ด้วย (pre-check เช็คแค่ snapshot ตอนอ่าน)
+  const isDemotingAdmin = targetRole === "Admin" && newRole !== "Admin";
+  const filter: Record<string, unknown> = {
+    _id: project._id,
+    "members.userId": new Types.ObjectId(targetUserId),
+    ...(isDemotingAdmin ? moreThanOneAdminExpr : {}),
+  };
+
+  const res = await Project.updateOne(filter, {
+    $set: { "members.$.role": newRole },
+  });
+
+  if (res.matchedCount === 0) {
+    if (
+      isDemotingAdmin &&
+      (await memberStillExists(project._id, targetUserId))
+    ) {
+      // สมาชิกยังอยู่ แต่ guard บล็อกไว้เพราะเหลือ Admin คนสุดท้าย (แข่งกับ request อื่น)
+      throw errors.conflict("ต้องมี Admin อย่างน้อย 1 คน");
+    }
+    // สมาชิกถูกลบออกจากโปรเจกต์ไปแล้วระหว่างที่ request นี้ทำงาน
+    throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
+  }
 }
 
 /** เอาสมาชิกออก — Admin/Manager, กัน Admin คนสุดท้าย */
@@ -229,7 +282,8 @@ export async function removeProjectMember(
   requirePermission(actorRole, "member:assignRole");
 
   const members = toMemberships(project);
-  if (getProjectRole(members, targetUserId) === null) {
+  const targetRole = getProjectRole(members, targetUserId);
+  if (targetRole === null) {
     throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
   }
   if (isLastAdmin(members, targetUserId)) {
@@ -237,8 +291,28 @@ export async function removeProjectMember(
   }
 
   await connectDB();
-  await Project.updateOne(
-    { _id: project._id },
-    { $pull: { members: { userId: new Types.ObjectId(targetUserId) } } },
-  );
+
+  // ลบ Admin ออก = ต้อง guard ที่ write-time ด้วย (pre-check เช็คแค่ snapshot ตอนอ่าน)
+  const isRemovingAdmin = targetRole === "Admin";
+  const filter: Record<string, unknown> = {
+    _id: project._id,
+    "members.userId": new Types.ObjectId(targetUserId),
+    ...(isRemovingAdmin ? moreThanOneAdminExpr : {}),
+  };
+
+  const res = await Project.updateOne(filter, {
+    $pull: { members: { userId: new Types.ObjectId(targetUserId) } },
+  });
+
+  if (res.matchedCount === 0) {
+    if (
+      isRemovingAdmin &&
+      (await memberStillExists(project._id, targetUserId))
+    ) {
+      // สมาชิกยังอยู่ แต่ guard บล็อกไว้เพราะเหลือ Admin คนสุดท้าย (แข่งกับ request อื่น)
+      throw errors.conflict("ต้องมี Admin อย่างน้อย 1 คน");
+    }
+    // สมาชิกถูกลบออกจากโปรเจกต์ไปแล้วระหว่างที่ request นี้ทำงาน
+    throw errors.notFound("ไม่พบสมาชิกนี้ในโปรเจกต์");
+  }
 }
