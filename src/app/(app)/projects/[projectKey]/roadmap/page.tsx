@@ -39,12 +39,14 @@ export default async function ProjectRoadmapPage({ params }: Props) {
           </>
         }
         actions={
-          <Link
+          // ใช้ <a> ไม่ใช่ <Link> โดยตั้งใจ: soft-navigate จะโดน intercepting route
+          // @modal/(.)issues/[issueKey] ดัก แล้วอ่าน "new" เป็นรหัสงาน → เด้ง notFound
+          <a
             href={`/projects/${project.key}/issues/new?type=epic`}
             className="btn-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
           >
             + สร้าง Epic
-          </Link>
+          </a>
         }
       />
 
@@ -53,12 +55,13 @@ export default async function ProjectRoadmapPage({ params }: Props) {
           title="ยังไม่มี Epic ในโปรเจกต์นี้"
           hint="Epic คือก้อนงานใหญ่ที่กินเวลาหลายสัปดาห์ เช่น “ระบบชำระเงิน” สร้าง Epic แล้วตั้งวันเริ่มกับกำหนดส่ง แถบเวลาจะขึ้นบนหน้านี้ทันที"
           action={
-            <Link
+            // <a> ด้วยเหตุผลเดียวกับปุ่มด้านบน (กัน intercepting route ดัก /issues/new)
+            <a
               href={`/projects/${project.key}/issues/new?type=epic`}
               className="btn-block mt-1 rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
             >
               สร้าง Epic แรก
-            </Link>
+            </a>
           }
         />
       ) : (
