@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Chakra_Petch, IBM_Plex_Mono, Press_Start_2P } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
+import { SplashCursorGate } from "@/components/effects/SplashCursorGate";
 
 // Chakra Petch — ฟอนต์เหลี่ยมแนวเทคโน และเป็นตัวเดียวที่มี subset ไทย (U+0E01-0E5B)
 // ข้อความไทยจึงได้บุคลิก 8-bit ไปด้วย ไม่ต้องจำกัดอยู่แค่ตัวอังกฤษเหมือนตอนใช้ Plex
@@ -47,7 +48,12 @@ export default async function RootLayout({
       data-theme={dataTheme}
       className={`${sans.variable} ${mono.variable} ${pixel.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      {/* วางก่อน children ตั้งใจ: canvas อยู่ z-30 และมาก่อนใน DOM จึงไม่บังโมดัล
+          slide-over และลิ้นชักเมนู (z-40/z-50) ที่ render ทีหลัง */}
+      <body className="flex min-h-full flex-col">
+        <SplashCursorGate />
+        {children}
+      </body>
     </html>
   );
 }
