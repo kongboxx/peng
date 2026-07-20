@@ -22,6 +22,7 @@ export function NewIssueForm({
   members,
   parents,
   customFields,
+  defaultTypeId,
   onCreated,
 }: {
   projectKey: string;
@@ -29,6 +30,8 @@ export function NewIssueForm({
   members: PickerOption[];
   parents: PickerOption[];
   customFields: CustomFieldView[];
+  /** ตั้งประเภทงานไว้ล่วงหน้า เช่นเข้ามาจากปุ่ม "สร้าง Epic" บนหน้า Roadmap */
+  defaultTypeId?: string;
   /** โหมด modal: สร้างเสร็จเรียก callback แทนการ redirect ออกจากหน้า */
   onCreated?: (key: string) => void;
 }) {
@@ -70,7 +73,12 @@ export function NewIssueForm({
 
       <label className="flex flex-col gap-1 text-sm">
         <span>ประเภทงาน</span>
-        <select name="typeId" required className={inputClass} defaultValue="">
+        <select
+          name="typeId"
+          required
+          className={inputClass}
+          defaultValue={defaultTypeId ?? ""}
+        >
           <option value="" disabled>
             — เลือกประเภท —
           </option>

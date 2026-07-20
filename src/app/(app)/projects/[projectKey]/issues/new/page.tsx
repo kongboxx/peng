@@ -8,15 +8,18 @@ import {
 } from "@/server/services/project.service";
 import { listIssuesForProject } from "@/server/services/issue.service";
 import { can } from "@/server/auth/rbac";
+import { ISSUE_LEVEL } from "@/lib/constants";
 import { NewIssueForm } from "@/components/issue/NewIssueForm";
 import type { CustomFieldView } from "@/components/issue/types";
 
 interface Props {
   params: Promise<{ projectKey: string }>;
+  searchParams: Promise<{ type?: string }>;
 }
 
-export default async function NewIssuePage({ params }: Props) {
+export default async function NewIssuePage({ params, searchParams }: Props) {
   const { projectKey } = await params;
+  const { type } = await searchParams;
   const { userId } = await requireUser();
   const { project, role } = await getProjectForUser(projectKey, userId);
   // ไม่มีสิทธิ์สร้าง issue → เด้งกลับหน้าโปรเจกต์ (backend กันอีกชั้นที่ createIssue)
@@ -38,6 +41,16 @@ export default async function NewIssuePage({ params }: Props) {
     icon: t.icon,
   }));
 
+  // ?type=epic (มาจากปุ่มบนหน้า Roadmap) → เลือกประเภทให้ล่วงหน้า
+  // เทียบด้วย level เหมือนที่ roadmap.service ใช้คัด Epic ไม่ใช่เทียบชื่อ เพราะแต่ละ
+  // โปรเจกต์ตั้งชื่อประเภทเองได้ ถ้าโปรเจกต์นั้นไม่มีประเภทระดับ Epic ก็ปล่อยว่างตามเดิม
+  const defaultTypeId =
+    type === "epic"
+      ? project.issueTypes
+          .find((t) => t.level === ISSUE_LEVEL.EPIC)
+          ?._id.toString()
+      : undefined;
+
   const customFields: CustomFieldView[] = [...(project.customFields ?? [])]
     .sort((a, b) => a.order - b.order)
     .map((f) => ({
@@ -57,7 +70,9 @@ export default async function NewIssuePage({ params }: Props) {
         >
           ← กลับไปโปรเจกต์ {project.key}
         </Link>
-        <h1 className="text-2xl font-semibold">สร้าง Issue ใหม่</h1>
+        <h1 className="text-2xl font-semibold">
+          {defaultTypeId ? "สร้าง Epic ใหม่" : "สร้าง Issue ใหม่"}
+        </h1>
       </div>
       <NewIssueForm
         projectKey={project.key}
@@ -65,6 +80,7 @@ export default async function NewIssuePage({ params }: Props) {
         members={members}
         parents={parents}
         customFields={customFields}
+        defaultTypeId={defaultTypeId}
       />
     </div>
   );

@@ -40,10 +40,10 @@ export default async function ProjectRoadmapPage({ params }: Props) {
         }
         actions={
           <Link
-            href={`/projects/${project.key}/issues/new`}
+            href={`/projects/${project.key}/issues/new?type=epic`}
             className="btn-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
           >
-            + สร้างงาน
+            + สร้าง Epic
           </Link>
         }
       />
@@ -54,10 +54,10 @@ export default async function ProjectRoadmapPage({ params }: Props) {
           hint="Epic คือก้อนงานใหญ่ที่กินเวลาหลายสัปดาห์ เช่น “ระบบชำระเงิน” สร้าง Epic แล้วตั้งวันเริ่มกับกำหนดส่ง แถบเวลาจะขึ้นบนหน้านี้ทันที"
           action={
             <Link
-              href={`/projects/${project.key}/issues/new`}
+              href={`/projects/${project.key}/issues/new?type=epic`}
               className="btn-block mt-1 rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
             >
-              สร้างงาน แล้วเลือกชนิดเป็น Epic
+              สร้าง Epic แรก
             </Link>
           }
         />
