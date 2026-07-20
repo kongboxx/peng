@@ -271,7 +271,11 @@ export function RoadmapTimeline({
           ระบบเดาให้จากงานย่อย
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-6 rounded bg-black/25" />
+          {/* ตัวอย่างต้องเป็น "แท่งสีที่ถูกทับด้วยดำ" เหมือนของจริง ไม่ใช่ดำล้วน
+              ดำล้วนบนพื้นมืดคือมองไม่เห็นอะไรเลย */}
+          <span className="h-3 w-6 overflow-hidden rounded bg-accent">
+            <span className="block h-full w-full bg-black/25" />
+          </span>
           ส่วนที่เสร็จแล้ว
         </span>
         <span className="flex items-center gap-1.5">

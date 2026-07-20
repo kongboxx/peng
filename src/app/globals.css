@@ -11,6 +11,11 @@
    ยังเป็นเครื่องมือทำงาน — ความหนาแน่นและความอ่านง่ายมาก่อนลูกเล่นเสมอ
    ============================================================ */
 :root {
+  /* บอกเบราว์เซอร์ว่าธีมไหน เพื่อให้คอนโทรลของระบบ (ลูกศร select, ไอคอน
+     ปฏิทินใน input date, แถบเลื่อน, ช่อง autofill) ใช้สีให้เข้ากัน —
+     ไม่ตั้งไว้ ทุกฟอร์มในโหมดมืดจะได้คอนโทรลสีอ่อนที่มองแทบไม่เห็น */
+  color-scheme: light;
+
   --background: #cfc6b0; /* ทรายอุ่น */
   --foreground: #21181b; /* หมึกน้ำตาลดำ */
   --surface: #f4ecd8; /* ครีม — พื้นการ์ด/พาเนล */
@@ -98,6 +103,8 @@
 
 /* ธีมมืด "โหมดกลางคืน" — ชุด token เดียว reuse ทั้ง auto และ force */
 :root[data-theme="dark"] {
+  color-scheme: dark;
+
   --background: #1a1416;
   --foreground: #f0e6d2;
   --surface: #262022;
@@ -130,6 +137,8 @@
 @media (prefers-color-scheme: dark) {
   /* ตามระบบ = มืด ยกเว้นผู้ใช้ force สว่างไว้ */
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
     --background: #1a1416;
     --foreground: #f0e6d2;
     --surface: #262022;
