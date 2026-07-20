@@ -83,7 +83,7 @@ export function NotificationBell({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={dict.aria}
-        className="relative rounded-md border border-foreground/20 px-3 py-1 hover:bg-foreground/5"
+        className="relative flex min-h-11 items-center rounded-md border border-foreground/20 px-3 py-1 hover:bg-foreground/5 lg:min-h-0"
       >
         🔔
         {unread > 0 && (

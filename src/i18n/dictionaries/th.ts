@@ -21,6 +21,8 @@ export const th = {
     createIssue: "สร้างงาน",
     profile: "โปรไฟล์ของฉัน",
     logout: "ออกจากระบบ",
+    openMenu: "เปิดเมนู",
+    closeMenu: "ปิดเมนู",
   },
   notifications: {
     title: "การแจ้งเตือน",

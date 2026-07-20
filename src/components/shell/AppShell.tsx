@@ -25,6 +25,7 @@ import {
   ReportIcon,
   SettingsIcon,
   PlusIcon,
+  MenuIcon,
 } from "./icons";
 
 interface ProjectLink {
@@ -78,7 +79,7 @@ function UserMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.nav.profile}
-        className="flex items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-surface-hover"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full p-0.5 transition-colors hover:bg-surface-hover lg:min-h-0 lg:min-w-0"
       >
         <Avatar id={userId} name={display} image={userImage} size="md" />
       </button>
@@ -181,6 +182,17 @@ export function AppShell({
   children,
 }: Props) {
   const pathname = usePathname();
+  // เมนูข้างบนจอแคบเป็นลิ้นชักซ้อนทับ (จอ lg ขึ้นไปปักอยู่กับที่ ไม่มี state มาเกี่ยว)
+  const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setNavOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navOpen]);
 
   // หา project ปัจจุบันจาก path (ยกเว้น /projects/new)
   const match = pathname.match(/^\/projects\/([^/]+)/);
@@ -194,8 +206,24 @@ export function AppShell({
 
   return (
     <div className="flex h-dvh">
-      {/* Sidebar */}
-      <aside className="flex w-60 shrink-0 flex-col border-r-[3px] border-border-strong bg-surface">
+      {/* ฉากหลังทึบตอนลิ้นชักเปิด — เฉพาะจอแคบ */}
+      {navOpen && (
+        <button
+          type="button"
+          aria-label={dict.nav.closeMenu}
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-40 bg-edge/50 lg:hidden"
+        />
+      )}
+
+      {/* Sidebar — จอแคบ = ลิ้นชักเลื่อนเข้าจากซ้าย, จอ lg = คอลัมน์ปกติ */}
+      {/* ใช้ variant max-lg: กับตอนปิด เพื่อไม่ให้จอ lg ต้องพึ่งลำดับ CSS มาทับ translate
+          invisible ด้วยเพราะลิ้นชักที่เลื่อนพ้นจอยัง tab เข้าไปโดนลิงก์ข้างในได้ */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-60 shrink-0 flex-col border-r-[3px] border-border-strong bg-surface transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:static ${
+          navOpen ? "" : "max-lg:invisible max-lg:-translate-x-full"
+        }`}
+      >
         <Link
           href="/dashboard"
           className="flex h-14 items-center gap-2.5 border-b border-border px-4"
@@ -203,7 +231,14 @@ export function AppShell({
           <PengLogo name={dict.app.name} />
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+        {/* ปิดลิ้นชักตอนคลิกลิงก์ (delegation) ไม่งั้นมันค้างทับหน้าใหม่
+            ดักที่ nav แทนที่จะดักการเปลี่ยน pathname เพราะปุ่มธีม/ภาษาไม่ควรทำให้ปิด */}
+        <nav
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) setNavOpen(false);
+          }}
+          className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
+        >
           <NavItem
             href="/dashboard"
             active={pathname === "/dashboard"}
@@ -307,26 +342,44 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="border-t border-border p-3">
+        <div className="flex flex-col gap-2 border-t border-border p-3">
           <Link
             href="/projects/new"
-            className="btn-block flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+            onClick={() => setNavOpen(false)}
+            className="btn-block flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-hover lg:min-h-0"
           >
             <PlusIcon className="h-4 w-4" />
             {dict.nav.projects}
           </Link>
+          {/* จอแคบไม่มีที่ให้ปุ่มธีม/ภาษาบนแถบบน จึงย้ายมาไว้ท้ายลิ้นชักแทน */}
+          <div className="flex items-center justify-center gap-1 lg:hidden">
+            <ThemeToggle />
+            <LocaleSwitcher current={locale} />
+          </div>
         </div>
       </aside>
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b-[3px] border-border-strong px-6">
-          <div className="flex flex-1 justify-start">
+        <header className="flex h-14 shrink-0 items-center gap-1.5 border-b-[3px] border-border-strong px-3 sm:gap-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            aria-label={dict.nav.openMenu}
+            aria-expanded={navOpen}
+            className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-hover lg:hidden"
+          >
+            <MenuIcon />
+          </button>
+          <div className="flex min-w-0 flex-1 justify-start">
             <GlobalSearch dict={dict.search} />
           </div>
           <GlobalCreate projects={projects} label={dict.nav.createIssue} />
-          <ThemeToggle />
-          <LocaleSwitcher current={locale} />
+          {/* จอแคบย้ายสองปุ่มนี้ไปอยู่ท้ายลิ้นชักเมนูแทน */}
+          <div className="hidden items-center gap-3 lg:flex">
+            <ThemeToggle />
+            <LocaleSwitcher current={locale} />
+          </div>
           <NotificationBell locale={locale} dict={dict.notifications} />
           <UserMenu
             userId={userId}
@@ -336,7 +389,7 @@ export function AppShell({
             dict={dict}
           />
         </header>
-        <main className="flex-1 overflow-auto p-6">{children}</main>
+        <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>
       </div>
     </div>
   );

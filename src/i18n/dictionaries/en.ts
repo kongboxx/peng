@@ -20,6 +20,8 @@ export const en = {
     createIssue: "Create issue",
     profile: "My profile",
     logout: "Sign out",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
   },
   notifications: {
     title: "Notifications",

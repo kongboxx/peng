@@ -56,7 +56,9 @@ export function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="block-edge flex flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
+    // min-w-0 จำเป็น: grid item ปริยายเป็น min-width:auto กราฟที่กว้างเกิน
+    // จะดันคอลัมน์ให้บานแทนที่จะเลื่อนอยู่ในกล่องตัวเอง
+    <section className="block-edge flex min-w-0 flex-col gap-3 border-[3px] border-border-strong bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
           <span

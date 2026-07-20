@@ -107,10 +107,12 @@ export function GlobalCreate({
     return (
       <Link
         href="/projects/new"
-        className="btn-coin btn-block flex items-center gap-1.5 border-[3px] border-border-strong px-4 py-1.5 text-sm font-bold"
+        aria-label={label}
+        className="btn-coin btn-block flex min-h-11 items-center gap-1.5 border-[3px] border-border-strong px-3 py-1.5 text-sm font-bold sm:min-h-0 sm:px-4"
       >
         <PlusIcon className="h-4 w-4" />
-        {label}
+        {/* จอแคบเหลือแค่ไอคอน เพื่อคืนพื้นที่ให้ช่องค้นหา */}
+        <span className="hidden sm:inline">{label}</span>
       </Link>
     );
   }
@@ -120,10 +122,12 @@ export function GlobalCreate({
       <button
         type="button"
         onClick={openModal}
-        className="btn-coin btn-block flex items-center gap-1.5 border-[3px] border-border-strong px-4 py-1.5 text-sm font-bold"
+        aria-label={label}
+        className="btn-coin btn-block flex min-h-11 items-center gap-1.5 border-[3px] border-border-strong px-3 py-1.5 text-sm font-bold sm:min-h-0 sm:px-4"
       >
         <PlusIcon className="h-4 w-4" />
-        {label}
+        {/* จอแคบเหลือแค่ไอคอน เพื่อคืนพื้นที่ให้ช่องค้นหา */}
+        <span className="hidden sm:inline">{label}</span>
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title={label} size="lg">
