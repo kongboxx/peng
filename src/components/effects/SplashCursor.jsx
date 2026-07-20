@@ -1,6 +1,7 @@
 'use client';
 // vendored จาก React Bits (SplashCursor, variant JavaScript) — แก้จากต้นฉบับแค่ค่า zIndex
-// ของ wrapper (50 → 30) เพื่อไม่ให้ canvas ทับ slide-over/ลิ้นชักเมนูที่ใช้ z-40/z-50
+// ของ wrapper (50 → 60) เพราะแถบเมนูข้างเป็น flex item ที่มี z-50 (z-index มีผลกับ flex item
+// แม้ position: static) ถ้า canvas ต่ำกว่านั้นเอฟเฟกต์จะหายไปตรงเมนู
 // เก็บเป็น .jsx ตั้งใจ: โค้ด WebGL ล้วนแบบนี้ถ้าแปลงเป็น .tsx strict ต้องโรย any เต็มไฟล์
 // โดยไม่ได้ความปลอดภัยอะไรเพิ่ม (tsconfig include เฉพาะ .ts/.tsx จึงข้ามไฟล์นี้)
 import { useEffect, useRef } from 'react';
@@ -1069,7 +1070,7 @@ function SplashCursor({
         position: 'fixed',
         top: 0,
         left: 0,
-        zIndex: 30,
+        zIndex: 60,
         pointerEvents: 'none',
         width: '100%',
         height: '100%'

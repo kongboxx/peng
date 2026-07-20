@@ -47,8 +47,10 @@ export function SplashCursorGate() {
 
   // ค่าที่ปรับให้จางและสลายเร็วกว่าค่าปริยาย เพราะอันนี้ลอยอยู่ทั้งเว็บรวมหน้าทำงาน
   // ไม่ใช่แค่หน้า landing — สีค้างนานหรือ splat ใหญ่จะรบกวนการอ่านบอร์ด/ฟอร์ม
+  // DYE_RESOLUTION 512 (ปริยาย 1440) — เท็กซ์เจอร์สีเล็กลงราว 8 เท่า ลดภาระ GPU
   return (
     <SplashCursor
+      DYE_RESOLUTION={512}
       DENSITY_DISSIPATION={5}
       VELOCITY_DISSIPATION={2.5}
       PRESSURE={0.25}

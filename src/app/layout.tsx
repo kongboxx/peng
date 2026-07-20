@@ -48,8 +48,8 @@ export default async function RootLayout({
       data-theme={dataTheme}
       className={`${sans.variable} ${mono.variable} ${pixel.variable} h-full antialiased`}
     >
-      {/* วางก่อน children ตั้งใจ: canvas อยู่ z-30 และมาก่อนใน DOM จึงไม่บังโมดัล
-          slide-over และลิ้นชักเมนู (z-40/z-50) ที่ render ทีหลัง */}
+      {/* canvas อยู่ z-60 คือเหนือทุกชั้นของแอป (สูงสุดที่ใช้คือ z-50) เพื่อให้เอฟเฟกต์
+          ต่อเนื่องทั้งจอรวมแถบเมนู — ไม่บังการคลิกเพราะตั้ง pointer-events: none */}
       <body className="flex min-h-full flex-col">
         <SplashCursorGate />
         {children}
